@@ -333,9 +333,10 @@ function recomputeCustomerTiers(
   });
 }
 
-function loadInitialState(): ErpState {
+function loadInitialState(storageKey: string): ErpState {
+  if (!storageKey) return createSeedState();
   try {
-    const raw = localStorage.getItem(STORAGE_KEY);
+    const raw = localStorage.getItem(storageKey);
     if (raw) {
       const parsed = JSON.parse(raw) as ErpState;
       if (parsed && Array.isArray(parsed.parts) && Array.isArray(parsed.repairs)) {
@@ -378,13 +379,19 @@ function loadInitialState(): ErpState {
 
 export const ErpProvider: React.FC<{ children: React.ReactNode }> = ({ children }) => {
   const {
+    storeId,
     currentUser,
     pendingRemoteState,
     acknowledgeRemoteState,
     pushErpStateToSync,
     syncRevision,
   } = useAuthStore();
-  const [state, setState] = useState<ErpState>(loadInitialState);
+  const storageKey = storeId
+    ? storeId === 'default'
+      ? STORAGE_KEY
+      : `${STORAGE_KEY}_${storeId}`
+    : '';
+  const [state, setState] = useState<ErpState>(() => loadInitialState(storageKey));
   const [activeActor, setActiveActor] = useState<string>('Quản trị hệ thống');
   const [toasts, setToasts] = useState<ToastMessage[]>([]);
 
@@ -398,12 +405,13 @@ export const ErpProvider: React.FC<{ children: React.ReactNode }> = ({ children 
   }, [currentUser?.staffName]);
 
   useEffect(() => {
+    if (!storageKey) return;
     try {
-      localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
+      localStorage.setItem(storageKey, JSON.stringify(state));
     } catch {
       // storage quota fallback
     }
-  }, [state]);
+  }, [state, storageKey]);
 
   // Apply authoritative state received from WebSocket / Server sync without echo-pushing back
   useEffect(() => {
@@ -462,7 +470,7 @@ export const ErpProvider: React.FC<{ children: React.ReactNode }> = ({ children 
 
   useEffect(() => {
     const onStorage = (e: StorageEvent) => {
-      if (e.key === STORAGE_KEY && e.newValue) {
+      if (storageKey && e.key === storageKey && e.newValue) {
         try {
           const parsed = JSON.parse(e.newValue) as ErpState;
           if (parsed && Array.isArray(parsed.parts)) {
@@ -478,7 +486,7 @@ export const ErpProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     };
     window.addEventListener('storage', onStorage);
     return () => window.removeEventListener('storage', onStorage);
-  }, []);
+  }, [storageKey]);
 
   const dismissToast = useCallback((id: string) => {
     setToasts((prev) => prev.filter((t) => t.id !== id));

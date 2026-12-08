@@ -2,15 +2,13 @@
   "$schema": "node_modules/wrangler/config-schema.json",
   "name": "2kcom-erp",
   "main": "worker/index.ts",
+  "workers_dev": true,
   "compatibility_date": "2026-12-08",
   "observability": {
     "enabled": true,
     "traces": {
       "enabled": true
     }
-  },
-  "build": {
-    "command": "npm run build"
   },
   "assets": {
     "directory": "./dist",

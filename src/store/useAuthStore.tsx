@@ -17,13 +17,20 @@ import type {
 } from '../types/erp';
 import {
   authFetch,
+  clearStoreId,
   detectDeviceMetadata,
+  getStoreId,
+  getInitialStoreId,
   getMemoryAuthToken,
+  normalizeStoreId,
   savePreferredDeviceName,
+  saveStoreId,
   setMemoryAuthToken,
 } from '../utils/authSession';
 
 interface AuthContextValue {
+  storeId: string;
+  selectStore: (storeId: string) => boolean;
   loadingAuth: boolean;
   needsBootstrap: boolean;
   hasAccounts: boolean;
@@ -96,6 +103,7 @@ interface AuthContextValue {
 const AuthContext = createContext<AuthContextValue | null>(null);
 
 export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children }) => {
+  const [storeId, setStoreId] = useState(getInitialStoreId);
   const [loadingAuth, setLoadingAuth] = useState(true);
   const [needsBootstrap, setNeedsBootstrap] = useState(false);
   const [hasAccounts, setHasAccounts] = useState(false);
@@ -124,9 +132,17 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
   const activeTabRef = useRef<NavTab>('overview');
 
   const refreshAuthStatus = useCallback(async () => {
+    if (!storeId) {
+      setHasAccounts(false);
+      setNeedsBootstrap(false);
+      setLoadingAuth(false);
+      return;
+    }
+    const requestedStoreId = storeId;
     setLoadingAuth(true);
     try {
-      const res = await fetch('/api/auth/status');
+      const res = await authFetch('/api/auth/status');
+      if (getStoreId() !== requestedStoreId) return;
       if (res.ok) {
         const data = (await res.json()) as {
           hasAccounts: boolean;
@@ -146,13 +162,41 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
     } catch {
       // keep existing state on transient offline
     } finally {
-      setLoadingAuth(false);
+      if (getStoreId() === requestedStoreId) setLoadingAuth(false);
     }
-  }, []);
+  }, [storeId]);
 
   useEffect(() => {
     void refreshAuthStatus();
-  }, [refreshAuthStatus]);
+  }, [storeId, refreshAuthStatus]);
+
+  const selectStore = useCallback((value: string): boolean => {
+    if (!value.trim()) {
+      clearStoreId();
+      setStoreId('');
+    } else {
+      const normalized = normalizeStoreId(value);
+      if (!normalized || !saveStoreId(normalized)) return false;
+      setStoreId(normalized);
+    }
+
+    setMemoryAuthToken('');
+    setCurrentUser(null);
+    setWsConnected(false);
+    setHasAccounts(false);
+    setNeedsBootstrap(false);
+    setUsingDefaultAdminPassword(false);
+    setEnvPasscodeConfigured(false);
+    setPendingRemoteState(null);
+    setSyncRevision(0);
+    setLastSyncedAt('');
+    setLastSyncedBy('');
+    setConnectedDevices([]);
+    setPairingCodes([]);
+    setAppUrlHint('');
+    setAuthNotice('');
+    return true;
+  }, []);
 
   const refreshConnectedDevices = useCallback(async () => {
     if (!getMemoryAuthToken()) return;
@@ -186,7 +230,7 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
   // WebSocket Multi-Device Live Sync Connection
   useEffect(() => {
     const token = getMemoryAuthToken();
-    if (!currentUser || !token) {
+    if (!storeId || !currentUser || !token) {
       if (wsRef.current) {
         wsRef.current.close();
         wsRef.current = null;
@@ -204,7 +248,7 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
     const connectWs = () => {
       if (disposed || !getMemoryAuthToken()) return;
       const protocol = window.location.protocol === 'https:' ? 'wss:' : 'ws:';
-      const wsUrl = `${protocol}//${window.location.host}/ws/sync`;
+      const wsUrl = `${protocol}//${window.location.host}/ws/sync?storeId=${encodeURIComponent(storeId)}`;
       const socket = new WebSocket(wsUrl);
       wsRef.current = socket;
 
@@ -311,7 +355,7 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
       }
       setWsConnected(false);
     };
-  }, [currentUser?.id, refreshConnectedDevices]);
+  }, [storeId, currentUser?.id, refreshConnectedDevices]);
 
   const acknowledgeRemoteState = useCallback((revision: number) => {
     setPendingRemoteState((curr) => (curr && curr.revision <= revision ? null : curr));
@@ -429,7 +473,7 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
       try {
         if (payload.deviceName) savePreferredDeviceName(payload.deviceName);
         const meta = detectDeviceMetadata();
-        const res = await fetch('/api/auth/bootstrap', {
+        const res = await authFetch('/api/auth/bootstrap', {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
           body: JSON.stringify({
@@ -467,7 +511,7 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
       try {
         if (payload.deviceName) savePreferredDeviceName(payload.deviceName);
         const meta = detectDeviceMetadata();
-        const res = await fetch('/api/auth/login', {
+        const res = await authFetch('/api/auth/login', {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
           body: JSON.stringify({
@@ -504,7 +548,7 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
       try {
         if (payload.deviceName) savePreferredDeviceName(payload.deviceName);
         const meta = detectDeviceMetadata();
-        const res = await fetch('/api/auth/pair-login', {
+        const res = await authFetch('/api/auth/pair-login', {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
           body: JSON.stringify({
@@ -728,6 +772,8 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
   return (
     <AuthContext.Provider
       value={{
+        storeId,
+        selectStore,
         loadingAuth,
         needsBootstrap,
         hasAccounts,

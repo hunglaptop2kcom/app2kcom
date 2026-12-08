@@ -25,6 +25,7 @@ import { formatDateTime } from '../../utils/format';
 
 export const MultiDeviceSyncView: React.FC = () => {
   const {
+    storeId,
     currentUser,
     currentDeviceId,
     wsConnected,
@@ -57,11 +58,15 @@ export const MultiDeviceSyncView: React.FC = () => {
   const canManageAccounts = hasPermission(currentUser, 'action:manage_staff_accounts');
 
   const remoteUrl = useMemo(() => {
-    if (typeof window !== 'undefined' && window.location.origin) {
-      return window.location.origin;
-    }
-    return appUrlHint || '';
-  }, [appUrlHint]);
+    const origin =
+      typeof window !== 'undefined' && window.location.origin
+        ? window.location.origin
+        : appUrlHint || '';
+    if (!origin || !storeId) return '';
+    const url = new URL(origin);
+    url.searchParams.set('storeId', storeId);
+    return url.toString();
+  }, [appUrlHint, storeId]);
 
   useEffect(() => {
     if (!remoteUrl) return;
@@ -232,7 +237,8 @@ export const MultiDeviceSyncView: React.FC = () => {
 
             <div className="flex-1 min-w-0 space-y-2.5 w-full">
               <div className="text-[11px] font-semibold text-slate-400">
-                Địa chỉ truy cập đám mây của cửa hàng:
+                Địa chỉ truy cập (ID cửa hàng:{' '}
+                <code className="font-mono text-sky-300">{storeId}</code>):
               </div>
               <div className="rounded-lg border border-slate-200 dark:border-slate-800 bg-slate-50 dark:bg-[#0e1523] px-3 py-2 font-mono text-[11px] text-sky-400 break-all">
                 {remoteUrl}

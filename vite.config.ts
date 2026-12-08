@@ -15,7 +15,7 @@ export default defineConfig(() => {
         includeAssets: ['icon.svg', 'apple-touch-icon.png', 'pwa-192x192.png', 'pwa-512x512.png', 'pwa-maskable-512x512.png'],
         manifest: {
           id: '/',
-          name: '2KCom - Quản lý Bán lẻ & Sửa chữa',
+          name: '2KCom ERP - Quản lý Bán lẻ & Sửa chữa',
           short_name: '2KCom ERP',
           description: 'Hệ thống quản lý bán lẻ laptop, máy tính PC, linh kiện phụ kiện (POS) và dịch vụ sửa chữa chuyên nghiệp.',
           theme_color: '#0b111b',
