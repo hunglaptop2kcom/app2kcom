@@ -28,7 +28,47 @@ import {
   ExternalLink,
   PackageCheck,
   ArrowRight,
+  Camera,
+  X,
 } from 'lucide-react';
+
+async function compressImageFile(file: File, maxDim = 800, quality = 0.72): Promise<string> {
+  return new Promise((resolve, reject) => {
+    const reader = new FileReader();
+    reader.onerror = () => reject(new Error('Không thể đọc file ảnh'));
+    reader.onload = () => {
+      const img = new Image();
+      img.onerror = () => reject(new Error('Ảnh không hợp lệ'));
+      img.onload = () => {
+        const scale = Math.min(1, maxDim / Math.max(img.width, img.height));
+        const w = Math.max(1, Math.round(img.width * scale));
+        const h = Math.max(1, Math.round(img.height * scale));
+        const canvas = document.createElement('canvas');
+        canvas.width = w;
+        canvas.height = h;
+        const ctx = canvas.getContext('2d');
+        if (!ctx) {
+          resolve(String(reader.result || ''));
+          return;
+        }
+        ctx.drawImage(img, 0, 0, w, h);
+        resolve(canvas.toDataURL('image/jpeg', quality));
+      };
+      img.src = String(reader.result || '');
+    };
+    reader.readAsDataURL(file);
+  });
+}
+
+const DEVICE_CONDITION_PICKS = [
+  'Nguyên vẹn',
+  'Trầy xước vỏ',
+  'Móp góc',
+  'Mất ốc đáy',
+  'Hở màn hình',
+  'Vào nước',
+  'Không lên nguồn',
+];
 import { QC_CRITERIA } from '../../data/seedData';
 import {
   REPAIR_DEVICE_QUICK_PICKS,
@@ -112,6 +152,9 @@ export const RepairWorkflowView: React.FC<RepairWorkflowViewProps> = ({
   const [cQuote, setCQuote] = useState(0);
   const [cPromised, setCPromised] = useState('');
   const [cNotes, setCNotes] = useState('');
+  const [cCondition, setCCondition] = useState('');
+  const [cImages, setCImages] = useState<string[]>([]);
+  const [previewImageUrl, setPreviewImageUrl] = useState<string | null>(null);
   const [cServiceType, setCServiceType] = useState<JobLocationType>(
     mode === 'quick' ? 'onsite' : 'shop'
   );
@@ -250,6 +293,8 @@ export const RepairWorkflowView: React.FC<RepairWorkflowViewProps> = ({
       quotedPrice: cQuote,
       promisedDate: cPromised || undefined,
       notes: cNotes,
+      deviceCondition: cCondition || undefined,
+      deviceImages: cImages.length > 0 ? cImages : undefined,
       serviceType: cServiceType,
       repairMode: resolvedMode,
       customerAddress: cAddress || undefined,
@@ -262,6 +307,8 @@ export const RepairWorkflowView: React.FC<RepairWorkflowViewProps> = ({
     setCImei('');
     setCQuote(0);
     setCNotes('');
+    setCCondition('');
+    setCImages([]);
     setCAddress('');
     setCMapUrl('');
     setCServiceType(mode === 'quick' ? 'onsite' : 'shop');
@@ -1366,6 +1413,93 @@ export const RepairWorkflowView: React.FC<RepairWorkflowViewProps> = ({
             </div>
           )}
 
+          <div className="space-y-2">
+            <label className="block font-medium text-slate-400">
+              Tình trạng máy khi nhận (Ngoại quan / Vỏ / Màn hình)
+            </label>
+            <input
+              type="text"
+              value={cCondition}
+              onChange={(e) => setCCondition(e.target.value)}
+              placeholder="VD: Trầy nhẹ mặt A, thiếu 2 ốc đáy, màn hình nguyên..."
+              className="w-full rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 px-3 py-2"
+            />
+            <div className="flex flex-wrap gap-1.5">
+              {DEVICE_CONDITION_PICKS.map((pick) => (
+                <button
+                  key={pick}
+                  type="button"
+                  onClick={() =>
+                    setCCondition((prev) =>
+                      prev.trim() ? `${prev.trim()}, ${pick}` : pick
+                    )
+                  }
+                  className="rounded-md border border-slate-300 dark:border-slate-700 bg-slate-100 dark:bg-slate-800/80 px-2 py-0.5 text-[11px] hover:border-amber-400"
+                >
+                  + {pick}
+                </button>
+              ))}
+            </div>
+          </div>
+
+          <div className="space-y-2">
+            <div className="flex items-center justify-between">
+              <label className="font-medium text-slate-400 flex items-center gap-1.5">
+                <Camera className="h-3.5 w-3.5 text-amber-400" />
+                <span>Hình ảnh máy khi tiếp nhận ({cImages.length}/6 ảnh)</span>
+              </label>
+              <label className="cursor-pointer rounded-lg border border-amber-500/40 bg-amber-500/10 px-3 py-1 text-[11px] font-semibold text-amber-300 hover:bg-amber-500/20">
+                <span>+ Chọn / Chụp ảnh</span>
+                <input
+                  type="file"
+                  accept="image/*"
+                  multiple
+                  className="hidden"
+                  onChange={async (e) => {
+                    const files = Array.from(e.target.files || []).slice(
+                      0,
+                      Math.max(0, 6 - cImages.length)
+                    );
+                    const compressed = await Promise.all(
+                      files.map((f) => compressImageFile(f).catch(() => ''))
+                    );
+                    const valid = compressed.filter(Boolean);
+                    if (valid.length > 0) {
+                      setCImages((prev) => [...prev, ...valid].slice(0, 6));
+                    }
+                    e.target.value = '';
+                  }}
+                />
+              </label>
+            </div>
+            {cImages.length > 0 && (
+              <div className="grid grid-cols-3 sm:grid-cols-6 gap-2">
+                {cImages.map((src, idx) => (
+                  <div
+                    key={idx}
+                    className="relative group rounded-lg overflow-hidden border border-slate-700 aspect-square bg-slate-900"
+                  >
+                    <img
+                      src={src}
+                      alt={`Ảnh máy ${idx + 1}`}
+                      onClick={() => setPreviewImageUrl(src)}
+                      className="w-full h-full object-cover cursor-pointer"
+                    />
+                    <button
+                      type="button"
+                      onClick={() =>
+                        setCImages((prev) => prev.filter((_, i) => i !== idx))
+                      }
+                      className="absolute top-1 right-1 rounded-full bg-rose-600/90 p-0.5 text-white opacity-90 hover:opacity-100"
+                    >
+                      <X className="h-3 w-3" />
+                    </button>
+                  </div>
+                ))}
+              </div>
+            )}
+          </div>
+
           <div>
             <label className="block font-medium text-slate-400 mb-1">Ghi chú ngoại quan / phụ kiện kèm theo</label>
             <textarea
@@ -1569,6 +1703,79 @@ export const RepairWorkflowView: React.FC<RepairWorkflowViewProps> = ({
                   }
                   className="w-full rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 px-3 py-2"
                 />
+              </div>
+              <div className="sm:col-span-2 space-y-2 pt-2 border-t border-slate-200 dark:border-slate-800">
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <span className="font-medium text-slate-400">
+                    Tình trạng &amp; Hình ảnh máy khi nhận ({selectedTicket.deviceImages?.length || 0}/6)
+                  </span>
+                  <label className="cursor-pointer rounded-lg border border-amber-500/40 bg-amber-500/10 px-2.5 py-1 text-[11px] font-semibold text-amber-300 hover:bg-amber-500/20">
+                    <span>+ Thêm ảnh máy</span>
+                    <input
+                      type="file"
+                      accept="image/*"
+                      multiple
+                      className="hidden"
+                      onChange={async (e) => {
+                        const existing = selectedTicket.deviceImages || [];
+                        const files = Array.from(e.target.files || []).slice(
+                          0,
+                          Math.max(0, 6 - existing.length)
+                        );
+                        const compressed = await Promise.all(
+                          files.map((f) => compressImageFile(f).catch(() => ''))
+                        );
+                        const valid = compressed.filter(Boolean);
+                        if (valid.length > 0) {
+                          updateRepairTicket(selectedTicket.id, {
+                            deviceImages: [...existing, ...valid].slice(0, 6),
+                          });
+                        }
+                        e.target.value = '';
+                      }}
+                    />
+                  </label>
+                </div>
+                <input
+                  type="text"
+                  value={selectedTicket.deviceCondition || ''}
+                  onChange={(e) =>
+                    updateRepairTicket(selectedTicket.id, {
+                      deviceCondition: e.target.value,
+                    })
+                  }
+                  placeholder="Tình trạng ngoại quan máy khi tiếp nhận..."
+                  className="w-full rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 px-3 py-1.5 text-xs"
+                />
+                {selectedTicket.deviceImages && selectedTicket.deviceImages.length > 0 && (
+                  <div className="grid grid-cols-3 sm:grid-cols-6 gap-2">
+                    {selectedTicket.deviceImages.map((src, idx) => (
+                      <div
+                        key={idx}
+                        className="relative rounded-lg overflow-hidden border border-slate-700 aspect-square bg-slate-900"
+                      >
+                        <img
+                          src={src}
+                          alt={`Ảnh tiếp nhận ${idx + 1}`}
+                          onClick={() => setPreviewImageUrl(src)}
+                          className="w-full h-full object-cover cursor-pointer"
+                        />
+                        <button
+                          type="button"
+                          onClick={() => {
+                            const next = (selectedTicket.deviceImages || []).filter(
+                              (_, i) => i !== idx
+                            );
+                            updateRepairTicket(selectedTicket.id, { deviceImages: next });
+                          }}
+                          className="absolute top-1 right-1 rounded-full bg-rose-600/90 p-0.5 text-white"
+                        >
+                          <X className="h-3 w-3" />
+                        </button>
+                      </div>
+                    ))}
+                  </div>
+                )}
               </div>
             </div>
 
@@ -2179,6 +2386,23 @@ export const RepairWorkflowView: React.FC<RepairWorkflowViewProps> = ({
         onClose={() => setQrTicket(null)}
         onPreviewCustomerPage={(t) => onPreviewCustomerQr?.(t)}
       />
+
+      <Modal
+        open={!!previewImageUrl}
+        onClose={() => setPreviewImageUrl(null)}
+        title="Ảnh tình trạng máy"
+        maxWidth="2xl"
+      >
+        {previewImageUrl && (
+          <div className="flex justify-center bg-slate-950 rounded-xl p-2">
+            <img
+              src={previewImageUrl}
+              alt="Ảnh máy phóng to"
+              className="max-h-[75vh] w-auto rounded-lg object-contain"
+            />
+          </div>
+        )}
+      </Modal>
     </div>
   );
 };

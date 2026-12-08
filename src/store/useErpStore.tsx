@@ -142,6 +142,8 @@ interface ErpContextValue {
     quotedPrice: number;
     promisedDate?: string;
     notes?: string;
+    deviceCondition?: string;
+    deviceImages?: string[];
     serviceType?: JobLocationType;
     repairMode?: 'workflow' | 'quick';
     customerAddress?: string;
@@ -234,6 +236,8 @@ interface ErpContextValue {
     customerAddress?: string;
     mapUrl?: string;
     scheduledAt?: string;
+    scheduledGoAt?: string;
+    scheduledFinishAt?: string;
     manualCommission?: number;
     linkedTicketCode?: string;
     note?: string;
@@ -242,6 +246,8 @@ interface ErpContextValue {
     messageId: string,
     patch: {
       scheduledAt?: string;
+      scheduledGoAt?: string;
+      scheduledFinishAt?: string;
       calledCustomerAt?: string;
       callNote?: string;
       customerName?: string;
@@ -251,7 +257,9 @@ interface ErpContextValue {
     }
   ) => void;
   receiveOnsiteJobToWorkflow: (messageId: string) => RepairTicket | null;
-  claimChatJob: (messageId: string) => boolean;
+  claimChatJob: (messageId: string, targetStaffName?: string) => boolean;
+  cancelQueuedJob: (messageId: string) => void;
+  departJobNow: (messageId: string) => void;
   completeChatJob: (messageId: string) => void;
   releaseOrReopenChatJob: (messageId: string, reason?: string) => void;
   extendChatJobDeadline: (messageId: string, extraMinutes?: number) => void;
@@ -1220,6 +1228,8 @@ export const ErpProvider: React.FC<{ children: React.ReactNode }> = ({ children 
       quotedPrice: number;
       promisedDate?: string;
       notes?: string;
+      deviceCondition?: string;
+      deviceImages?: string[];
       serviceType?: JobLocationType;
       repairMode?: 'workflow' | 'quick';
       customerAddress?: string;
@@ -1264,6 +1274,11 @@ export const ErpProvider: React.FC<{ children: React.ReactNode }> = ({ children 
           promisedDate: payload.promisedDate,
           cskhCalled: false,
           notes: payload.notes || '',
+          deviceCondition: payload.deviceCondition?.trim() || undefined,
+          deviceImages:
+            Array.isArray(payload.deviceImages) && payload.deviceImages.length > 0
+              ? payload.deviceImages.slice(0, 6)
+              : undefined,
           serviceType: resolvedServiceType,
           repairMode: resolvedMode,
           customerAddress: payload.customerAddress?.trim() || undefined,
@@ -2321,7 +2336,7 @@ export const ErpProvider: React.FC<{ children: React.ReactNode }> = ({ children 
       }
 
       const openMessages = prev.chatMessages.filter(
-        (m) => m.type === 'job' && m.job?.status === 'open'
+        (m) => m.type === 'job' && m.job?.status === 'open' && !m.job?.queuedFor
       );
       if (openMessages.length === 0) {
         return { nextState: prev, assignedLabels: [] };
@@ -2341,9 +2356,10 @@ export const ErpProvider: React.FC<{ children: React.ReactNode }> = ({ children 
       let workingLogs = prev.logs;
       const assignedLabels: string[] = [];
       const thresholdMin = Math.max(1, prev.settings.autoAssignIdleMinutes ?? 15);
+      const limitMin = Math.max(5, prev.settings.jobTimeLimitMinutes ?? 60);
       const nowMs = Date.now();
       const nowIso = new Date(nowMs).toISOString();
-      const deadlineAt = new Date(nowMs + 60 * 60 * 1000).toISOString();
+      const deadlineAt = new Date(nowMs + limitMin * 60 * 1000).toISOString();
 
       const candidatePool = requireCheckIn
         ? workingStaff.filter((s) => checkedInTodaySet.has(s.name))
@@ -2419,7 +2435,7 @@ export const ErpProvider: React.FC<{ children: React.ReactNode }> = ({ children 
           senderName: 'Điều phối tự động',
           senderRole: 'Quản trị hệ thống',
           type: 'system',
-          content: `🤖 Tự động chia kèo ${job.code} (${job.title}) cho ${chosen.name} — đang rảnh tay ${candidate.idleMinutes} phút (≥ ${thresholdMin} phút). Giới hạn hoàn thành: 60 phút.`,
+          content: `🤖 Tự động chia kèo ${job.code} (${job.title}) cho ${chosen.name} — đang rảnh tay ${candidate.idleMinutes} phút (≥ ${thresholdMin} phút). Giới hạn hoàn thành: ${limitMin} phút.`,
           createdAt: nowIso,
         };
         workingMessages.push(systemNotice);
@@ -2554,6 +2570,8 @@ export const ErpProvider: React.FC<{ children: React.ReactNode }> = ({ children 
       customerAddress?: string;
       mapUrl?: string;
       scheduledAt?: string;
+      scheduledGoAt?: string;
+      scheduledFinishAt?: string;
       manualCommission?: number;
       linkedTicketCode?: string;
       note?: string;
@@ -2659,7 +2677,9 @@ export const ErpProvider: React.FC<{ children: React.ReactNode }> = ({ children 
           customerPhone: syncedCustomer?.phone || payload.customerPhone?.trim() || undefined,
           customerAddress: payload.customerAddress?.trim() || undefined,
           mapUrl: safeMapUrl,
-          scheduledAt: payload.scheduledAt?.trim() || undefined,
+          scheduledAt: payload.scheduledAt?.trim() || payload.scheduledGoAt?.trim() || undefined,
+          scheduledGoAt: payload.scheduledGoAt?.trim() || payload.scheduledAt?.trim() || undefined,
+          scheduledFinishAt: payload.scheduledFinishAt?.trim() || undefined,
           fixedCommission: fixedComm,
           manualCommission:
             payload.manualCommission !== undefined && payload.manualCommission >= 0
@@ -2738,6 +2758,8 @@ export const ErpProvider: React.FC<{ children: React.ReactNode }> = ({ children 
       messageId: string,
       patch: {
         scheduledAt?: string;
+        scheduledGoAt?: string;
+        scheduledFinishAt?: string;
         calledCustomerAt?: string;
         callNote?: string;
         customerName?: string;
@@ -2790,7 +2812,17 @@ export const ErpProvider: React.FC<{ children: React.ReactNode }> = ({ children 
           scheduledAt:
             patch.scheduledAt !== undefined
               ? patch.scheduledAt.trim() || undefined
+              : patch.scheduledGoAt !== undefined
+              ? patch.scheduledGoAt.trim() || undefined
               : job.scheduledAt,
+          scheduledGoAt:
+            patch.scheduledGoAt !== undefined
+              ? patch.scheduledGoAt.trim() || undefined
+              : job.scheduledGoAt,
+          scheduledFinishAt:
+            patch.scheduledFinishAt !== undefined
+              ? patch.scheduledFinishAt.trim() || undefined
+              : job.scheduledFinishAt,
           calledCustomerAt:
             patch.calledCustomerAt !== undefined
               ? patch.calledCustomerAt
@@ -3010,11 +3042,15 @@ export const ErpProvider: React.FC<{ children: React.ReactNode }> = ({ children 
   );
 
   const claimChatJob = useCallback(
-    (messageId: string): boolean => {
+    (messageId: string, targetStaffName?: string): boolean => {
       let claimed = false;
+      let queued = false;
       let blockReason: 'not_checked_in' | 'already_checked_out' | null = null;
       let nextSnapshot: ErpState | null = null;
       let realtimeMeta: { headline: string; details: string[] } | null = null;
+      const targetName = (targetStaffName || activeActor).trim();
+      const isDelegated = Boolean(targetStaffName && targetStaffName.trim() !== activeActor);
+
       setState((prev) => {
         const targetMsg = prev.chatMessages.find((m) => m.id === messageId && m.job);
         if (!targetMsg || !targetMsg.job) return prev;
@@ -3031,7 +3067,7 @@ export const ErpProvider: React.FC<{ children: React.ReactNode }> = ({ children 
         if (prev.settings.requireCheckInForJobs !== false) {
           const todayKey = getLocalTodayKey();
           const todayAttendance = (prev.attendanceRecords || []).find(
-            (a) => a.date === todayKey && a.staffName === activeActor
+            (a) => a.date === todayKey && a.staffName === targetName
           );
           if (!todayAttendance || !todayAttendance.checkInAt) {
             blockReason = 'not_checked_in';
@@ -3043,11 +3079,59 @@ export const ErpProvider: React.FC<{ children: React.ReactNode }> = ({ children 
           }
         }
 
-        claimed = true;
+        // Check if target staff already has 1 active claimed job -> queue instead
+        const hasActiveJob = prev.chatMessages.some(
+          (m) =>
+            m.id !== messageId &&
+            m.type === 'job' &&
+            m.job?.status === 'claimed' &&
+            m.job.claimedBy === targetName
+        );
+
         const nowMs = Date.now();
         const now = new Date(nowMs).toISOString();
-        const deadlineAt = new Date(nowMs + 60 * 60 * 1000).toISOString();
+        const targetStaff = prev.staff.find((s) => s.name === targetName);
         const actorStaff = prev.staff.find((s) => s.name === activeActor);
+
+        if (hasActiveJob) {
+          queued = true;
+          const queuedJob: ServiceJobData = {
+            ...job,
+            status: 'open',
+            queuedFor: targetName,
+            queuedBy: activeActor,
+            queuedAt: now,
+          };
+          const nextMessages = prev.chatMessages.map((m) =>
+            m.id === messageId && m.job ? { ...m, job: queuedJob } : m
+          );
+          const systemNotice: TeamChatMessage = {
+            id: generateId('msg'),
+            senderName: activeActor,
+            senderRole: actorStaff?.role || 'Kỹ thuật viên',
+            type: 'system',
+            content: isDelegated
+              ? `⏳ ${activeActor} đã nhận chờ kèo ${job.code} giúp ${targetName} (đang giữ 1 kèo). Sẽ tự động kích hoạt ngay khi xong kèo hiện tại.`
+              : `⏳ ${targetName} đang giữ 1 kèo nên đã nhận chờ kèo ${job.code}. Sẽ tự động kích hoạt ngay khi xong kèo hiện tại.`,
+            createdAt: now,
+          };
+          const nextState: ErpState = {
+            ...prev,
+            chatMessages: [...nextMessages, systemNotice],
+            logs: appendLog(
+              prev,
+              'Kênh Chat & Nhận Kèo',
+              'Nhận chờ kèo',
+              `${job.code} xếp hàng chờ cho ${targetName}${isDelegated ? ` (bởi ${activeActor})` : ''}`
+            ),
+          };
+          nextSnapshot = nextState;
+          return nextState;
+        }
+
+        claimed = true;
+        const limitMin = Math.max(5, prev.settings.jobTimeLimitMinutes ?? 60);
+        const deadlineAt = new Date(nowMs + limitMin * 60 * 1000).toISOString();
         const loc: JobLocationType = job.locationType || 'shop';
         const resolvedFixed =
           job.fixedCommission !== undefined
@@ -3056,16 +3140,19 @@ export const ErpProvider: React.FC<{ children: React.ReactNode }> = ({ children 
                 loc,
                 job.rewardAmount,
                 prev.settings,
-                actorStaff
+                targetStaff
               );
 
         const updatedJob: ServiceJobData = {
           ...job,
           status: 'claimed',
           fixedCommission: resolvedFixed,
-          claimedBy: activeActor,
+          claimedBy: targetName,
           claimedAt: now,
           deadlineAt,
+          queuedFor: undefined,
+          queuedBy: undefined,
+          queuedAt: undefined,
         };
 
         const nextMessages: TeamChatMessage[] = prev.chatMessages.map((m) =>
@@ -3081,7 +3168,7 @@ export const ErpProvider: React.FC<{ children: React.ReactNode }> = ({ children 
           loc === 'onsite' ? 'onsite_job' : 'shop_job';
 
         const nextStaff = prev.staff.map((s) =>
-          s.name === activeActor
+          s.name === targetName
             ? {
                 ...s,
                 workStatus: nextWorkStatus,
@@ -3097,16 +3184,20 @@ export const ErpProvider: React.FC<{ children: React.ReactNode }> = ({ children 
           senderName: activeActor,
           senderRole: actorStaff?.role || 'Kỹ thuật viên',
           type: 'system',
-          content: `${activeActor} đã nhận kèo ${job.code} (${
-            loc === 'onsite' ? 'Kèo ngoài' : 'Tại tiệm'
-          } — ${job.title}). Thời hạn hoàn thành: 60 phút.`,
+          content: isDelegated
+            ? `${activeActor} đã nhận giúp kèo ${job.code} cho ${targetName} (${
+                loc === 'onsite' ? 'Kèo ngoài' : 'Tại tiệm'
+              } — ${job.title}). Thời hạn hoàn thành: ${limitMin} phút.`
+            : `${targetName} đã nhận kèo ${job.code} (${
+                loc === 'onsite' ? 'Kèo ngoài' : 'Tại tiệm'
+              } — ${job.title}). Thời hạn hoàn thành: ${limitMin} phút.`,
           createdAt: now,
         };
 
         const nextRepairs = job.linkedTicketCode
           ? prev.repairs.map((r) =>
               r.code.toLowerCase() === job.linkedTicketCode!.toLowerCase()
-                ? { ...r, technician: activeActor, updatedAt: now }
+                ? { ...r, technician: targetName, updatedAt: now }
                 : r
             )
           : prev.repairs;
@@ -3119,36 +3210,129 @@ export const ErpProvider: React.FC<{ children: React.ReactNode }> = ({ children 
           logs: appendLog(
             prev,
             'Kênh Chat & Nhận Kèo',
-            'Nhận kèo (1 tiếng)',
-            `${activeActor} nhận ${job.code} - hạn ${new Date(deadlineAt).toLocaleTimeString('vi-VN')}`
+            `Nhận kèo (${limitMin}p)`,
+            `${targetName} nhận ${job.code} - hạn ${new Date(deadlineAt).toLocaleTimeString('vi-VN')}`
           ),
         };
         realtimeMeta = buildJobLifecycleRealtimeDetail(
           updatedJob,
-          activeActor,
+          targetName,
           'claimed',
           prev.settings,
-          actorStaff
+          targetStaff || actorStaff
         );
         nextSnapshot = nextState;
         return nextState;
       });
-      if (claimed) {
-        notify('Đã nhận kèo thành công! Đồng hồ đếm ngược 1 tiếng đã bắt đầu.');
+      if (queued) {
+        notify(`Đã xếp kèo vào hàng chờ cho ${targetName} (sẽ tự động nhận khi xong kèo hiện tại)!`, 'info');
+      } else if (claimed) {
+        notify(`Đã nhận kèo thành công cho ${targetName}! Đồng hồ đếm ngược đã bắt đầu.`);
         if (nextSnapshot && realtimeMeta) {
           const meta: { headline: string; details: string[] } = realtimeMeta;
           triggerRealtimeTelegramPush(nextSnapshot, meta.headline, meta.details);
         }
       } else if (blockReason === 'not_checked_in') {
-        notify('Bạn cần bấm "Chấm công đầu ngày" mới được nhận kèo!', 'error');
+        notify(`${targetName} cần "Chấm công đầu ngày" mới được nhận kèo!`, 'error');
       } else if (blockReason === 'already_checked_out') {
-        notify('Bạn đã chấm công cuối ngày hôm nay. Vui lòng mở lại ca để nhận thêm kèo.', 'error');
+        notify(`${targetName} đã chấm công cuối ngày hôm nay.`, 'error');
       } else {
         notify('Kèo này đã có nhân viên khác nhận hoặc đã hoàn thành', 'error');
       }
-      return claimed;
+      return claimed || queued;
     },
     [activeActor, appendLog, notify, triggerRealtimeTelegramPush]
+  );
+
+  const cancelQueuedJob = useCallback(
+    (messageId: string) => {
+      setState((prev) => {
+        const targetMsg = prev.chatMessages.find((m) => m.id === messageId && m.job);
+        if (!targetMsg || !targetMsg.job || !targetMsg.job.queuedFor) return prev;
+        const job = targetMsg.job;
+        const prevQueued = job.queuedFor;
+        const now = new Date().toISOString();
+        const nextMessages = prev.chatMessages.map((m) =>
+          m.id === messageId && m.job
+            ? {
+                ...m,
+                job: {
+                  ...m.job,
+                  queuedFor: undefined,
+                  queuedBy: undefined,
+                  queuedAt: undefined,
+                },
+              }
+            : m
+        );
+        return {
+          ...prev,
+          chatMessages: nextMessages,
+          logs: appendLog(
+            prev,
+            'Kênh Chat & Nhận Kèo',
+            'Huỷ nhận chờ',
+            `${job.code} (trước đó chờ cho ${prevQueued}) bởi ${activeActor}`
+          ),
+        };
+      });
+      notify('Đã huỷ trạng thái nhận chờ cho kèo', 'info');
+    },
+    [activeActor, appendLog, notify]
+  );
+
+  const departJobNow = useCallback(
+    (messageId: string) => {
+      let departedCode = '';
+      setState((prev) => {
+        const targetMsg = prev.chatMessages.find((m) => m.id === messageId && m.job);
+        if (!targetMsg || !targetMsg.job) return prev;
+        const job = targetMsg.job;
+        departedCode = job.code;
+        const nowMs = Date.now();
+        const nowIso = new Date(nowMs).toISOString();
+        const limitMin = Math.max(5, prev.settings.jobTimeLimitMinutes ?? 60);
+        const deadlineAt = new Date(nowMs + limitMin * 60 * 1000).toISOString();
+        const actorStaff = prev.staff.find((s) => s.name === activeActor);
+
+        const nextMessages = prev.chatMessages.map((m) =>
+          m.id === messageId && m.job
+            ? {
+                ...m,
+                job: {
+                  ...m.job,
+                  departedAt: nowIso,
+                  deadlineAt,
+                },
+              }
+            : m
+        );
+
+        const systemNotice: TeamChatMessage = {
+          id: generateId('msg'),
+          senderName: activeActor,
+          senderRole: actorStaff?.role || 'Kỹ thuật viên',
+          type: 'system',
+          content: `🚀 ${activeActor} đã bấm ĐI NGAY (xuất phát trước giờ hẹn) cho kèo ${job.code}. Bắt đầu tính giới hạn ${limitMin} phút.`,
+          createdAt: nowIso,
+        };
+
+        return {
+          ...prev,
+          chatMessages: [...nextMessages, systemNotice],
+          logs: appendLog(
+            prev,
+            'Kênh Chat & Nhận Kèo',
+            'Đi ngay trước giờ hẹn',
+            `${activeActor} xuất phát ngay kèo ${job.code}`
+          ),
+        };
+      });
+      if (departedCode) {
+        notify(`Đã ghi nhận ĐI NGAY cho kèo ${departedCode}!`);
+      }
+    },
+    [activeActor, appendLog, notify]
   );
 
   const completeChatJob = useCallback(
@@ -3186,17 +3370,80 @@ export const ErpProvider: React.FC<{ children: React.ReactNode }> = ({ children 
             m.job.claimedBy === holderName
         );
 
-        const nextStaff = prev.staff.map((s) =>
-          s.name === holderName && !stillHasOtherActiveJob
-            ? {
-                ...s,
-                workStatus: 'idle' as const,
-                workStatusNote: `Vừa hoàn thành ${job.code}`,
-                workStatusUpdatedAt: now,
-                idleSince: now,
-              }
-            : s
-        );
+        // Auto-activate queued job for holderName if no other active job remains
+        const queuedMsg = !stillHasOtherActiveJob
+          ? nextMessages.find(
+              (m) =>
+                m.type === 'job' &&
+                m.job?.status === 'open' &&
+                m.job.queuedFor === holderName
+            )
+          : undefined;
+
+        let finalMessages = nextMessages;
+        let nextStaff = prev.staff;
+        const extraNotices: TeamChatMessage[] = [];
+
+        if (queuedMsg && queuedMsg.job) {
+          const qJob = queuedMsg.job;
+          const limitMin = Math.max(5, prev.settings.jobTimeLimitMinutes ?? 60);
+          const qDeadline = new Date(Date.now() + limitMin * 60 * 1000).toISOString();
+          const qLoc: JobLocationType = qJob.locationType || 'shop';
+          const qFixed =
+            qJob.fixedCommission !== undefined
+              ? qJob.fixedCommission
+              : computeDefaultFixedCommission(qLoc, qJob.rewardAmount, prev.settings, holderStaff);
+
+          finalMessages = nextMessages.map((m) =>
+            m.id === queuedMsg.id && m.job
+              ? {
+                  ...m,
+                  job: {
+                    ...m.job,
+                    status: 'claimed' as const,
+                    fixedCommission: qFixed,
+                    claimedBy: holderName,
+                    claimedAt: now,
+                    deadlineAt: qDeadline,
+                    queuedFor: undefined,
+                    queuedBy: undefined,
+                    queuedAt: undefined,
+                  },
+                }
+              : m
+          );
+          nextStaff = prev.staff.map((s) =>
+            s.name === holderName
+              ? {
+                  ...s,
+                  workStatus: qLoc === 'onsite' ? ('onsite_job' as const) : ('shop_job' as const),
+                  workStatusNote: `${qJob.code}: ${qJob.title} (tự kích hoạt từ hàng chờ)`,
+                  workStatusUpdatedAt: now,
+                  idleSince: undefined,
+                }
+              : s
+          );
+          extraNotices.push({
+            id: generateId('msg'),
+            senderName: 'Điều phối tự động',
+            senderRole: 'Quản trị hệ thống',
+            type: 'system',
+            content: `⚡ Kèo nhận chờ ${qJob.code} (${qJob.title}) đã tự động kích hoạt cho ${holderName} (giới hạn ${limitMin} phút).`,
+            createdAt: now,
+          });
+        } else {
+          nextStaff = prev.staff.map((s) =>
+            s.name === holderName && !stillHasOtherActiveJob
+              ? {
+                  ...s,
+                  workStatus: 'idle' as const,
+                  workStatusNote: `Vừa hoàn thành ${job.code}`,
+                  workStatusUpdatedAt: now,
+                  idleSince: now,
+                }
+              : s
+          );
+        }
 
         const systemNotice: TeamChatMessage = {
           id: generateId('msg'),
@@ -3210,7 +3457,7 @@ export const ErpProvider: React.FC<{ children: React.ReactNode }> = ({ children 
         const nextState: ErpState = {
           ...prev,
           staff: nextStaff,
-          chatMessages: [...nextMessages, systemNotice],
+          chatMessages: [...finalMessages, systemNotice, ...extraNotices],
           logs: appendLog(
             prev,
             'Kênh Chat & Nhận Kèo',
@@ -3948,6 +4195,8 @@ export const ErpProvider: React.FC<{ children: React.ReactNode }> = ({ children 
         updateChatJobMeta,
         receiveOnsiteJobToWorkflow,
         claimChatJob,
+        cancelQueuedJob,
+        departJobNow,
         completeChatJob,
         releaseOrReopenChatJob,
         extendChatJobDeadline,

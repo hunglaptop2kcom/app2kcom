@@ -43,6 +43,7 @@ import { useAuthStore } from '../../store/useAuthStore';
 import { authFetch } from '../../utils/authSession';
 import { hasPermission } from '../../utils/permissions';
 import { StaffAccountsPermissionsTab } from './StaffAccountsPermissionsTab';
+import { MonthlySalaryCalendarSection } from './MonthlySalaryCalendarSection';
 import { formatDateTime, formatVnd } from '../../utils/format';
 import {
   exportAttendanceMonthlyXlsx,
@@ -1499,6 +1500,14 @@ export const StaffManagementView: React.FC<StaffManagementViewProps> = ({
       {/* TAB 2: COMMISSION CALCULATION (FIXED + MANUAL OVERRIDE) */}
       {activeTab === 'commission' && (
         <div className="space-y-5">
+          <MonthlySalaryCalendarSection
+            state={state}
+            monthKey={commMonthFilter || getCurrentMonthInput()}
+            onMonthChange={(m) => setCommMonthFilter(m)}
+            staffFilter={commStaffFilter}
+            onStaffChange={(s) => setCommStaffFilter(s)}
+          />
+
           {/* Fixed Commission Rules Card */}
           <form
             onSubmit={handleSaveCommissionSettings}

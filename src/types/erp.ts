@@ -118,6 +118,8 @@ export interface RepairTicket {
   promisedDate?: string;
   cskhCalled: boolean;
   notes: string;
+  deviceCondition?: string;
+  deviceImages?: string[];
   isWarrantyClaim?: boolean;
   parentTicketCode?: string;
   warrantyStep?: WarrantyStep;
@@ -252,6 +254,7 @@ export interface ActivityLog {
 
 export interface StoreSettings {
   storeName: string;
+  companyConfigured?: boolean;
   subtitle: string;
   phone: string;
   address: string;
@@ -265,6 +268,7 @@ export interface StoreSettings {
   fixedShopCommission?: number;
   fixedOnsiteCommission?: number;
   commissionPercent?: number;
+  jobTimeLimitMinutes?: number;
   autoAssignEnabled?: boolean;
   autoAssignIdleMinutes?: number;
   autoAssignIncludeAllRoles?: boolean;
@@ -328,6 +332,9 @@ export interface ServiceJobData {
   customerAddress?: string;
   mapUrl?: string;
   scheduledAt?: string;
+  scheduledGoAt?: string;
+  scheduledFinishAt?: string;
+  departedAt?: string;
   calledCustomerAt?: string;
   callNote?: string;
   receivedToShopAt?: string;
@@ -344,6 +351,9 @@ export interface ServiceJobData {
   expiredCount?: number;
   autoAssigned?: boolean;
   autoAssignedReason?: string;
+  queuedFor?: string;
+  queuedBy?: string;
+  queuedAt?: string;
 }
 
 export interface TeamChatMessage {

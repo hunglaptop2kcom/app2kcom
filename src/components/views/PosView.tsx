@@ -20,6 +20,7 @@ import { QrOrderDeliverySnapshot } from '../../utils/qrPayload';
 import { PartIconBadge } from '../common/PartIcon';
 import { OrderDeliveryQrModal } from '../common/OrderDeliveryQrModal';
 import { VoucherKind, VoucherPrintModal } from '../common/VoucherPrintModal';
+import { exportQuoteXlsx, exportSalesOrderXlsx } from '../../utils/voucherExport';
 
 interface PosCartItem {
   partId: string;
@@ -706,15 +707,46 @@ export const PosView: React.FC<PosViewProps> = ({
               </div>
             )}
 
-            <button
-              type="button"
-              onClick={handleCheckout}
-              disabled={!cart.length}
-              className="w-full inline-flex items-center justify-center gap-2 rounded-xl bg-amber-500 py-2.5 text-xs font-bold text-slate-950 hover:bg-amber-400 disabled:opacity-40 transition-colors"
-            >
-              <CheckCircle2 className="h-4 w-4" />
-              <span>Thanh toán &amp; Xuất Phiếu / Excel</span>
-            </button>
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
+              <button
+                type="button"
+                disabled={!cart.length}
+                onClick={() =>
+                  exportQuoteXlsx(
+                    {
+                      customerName: customerName || 'Khách lẻ',
+                      customerPhone: customerPhone || '—',
+                      items: cart.map((c) => ({
+                        name: c.name,
+                        skuOrImei: c.sku,
+                        qty: c.qty,
+                        unitPrice: c.unitPrice,
+                      })),
+                      subtotal,
+                      discount,
+                      taxAmount,
+                      total: grandTotal,
+                      staffName: deliveryStaffName || state.settings.storeName,
+                      warrantyMonths,
+                    },
+                    state.settings
+                  )
+                }
+                className="w-full inline-flex items-center justify-center gap-1.5 rounded-xl border border-emerald-500/50 bg-emerald-500/15 py-2.5 text-xs font-bold text-emerald-300 hover:bg-emerald-500/25 disabled:opacity-40 transition-colors"
+              >
+                <FileSpreadsheet className="h-4 w-4" />
+                <span>Xuất Báo giá Excel</span>
+              </button>
+              <button
+                type="button"
+                onClick={handleCheckout}
+                disabled={!cart.length}
+                className="w-full inline-flex items-center justify-center gap-2 rounded-xl bg-amber-500 py-2.5 text-xs font-bold text-slate-950 hover:bg-amber-400 disabled:opacity-40 transition-colors"
+              >
+                <CheckCircle2 className="h-4 w-4" />
+                <span>Thanh toán &amp; Xuất Phiếu</span>
+              </button>
+            </div>
           </div>
         </div>
       </div>
@@ -764,6 +796,14 @@ export const PosView: React.FC<PosViewProps> = ({
                 </div>
               </div>
               <div className="flex flex-wrap gap-1 shrink-0">
+                <button
+                  type="button"
+                  onClick={() => exportSalesOrderXlsx(ord, state.settings)}
+                  className="inline-flex items-center gap-1 rounded border border-emerald-500/40 bg-emerald-500/10 px-2 py-1 text-[10px] text-emerald-300 hover:bg-emerald-500/20"
+                >
+                  <FileSpreadsheet className="h-3 w-3" />
+                  <span>Excel HĐ</span>
+                </button>
                 <button
                   type="button"
                   onClick={() => setVoucherModal({ kind: 'sales', order: ord })}

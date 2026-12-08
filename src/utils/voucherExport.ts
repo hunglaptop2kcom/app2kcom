@@ -167,6 +167,70 @@ export function exportSalesOrderXlsx(
   saveWorkbook(wb, `Phieu-Ban-Hang-${order.code}.xlsx`);
 }
 
+export interface QuoteExportPayload {
+  code?: string;
+  customerName: string;
+  customerPhone: string;
+  items: {
+    name: string;
+    skuOrImei: string;
+    qty: number;
+    unitPrice: number;
+  }[];
+  subtotal: number;
+  discount: number;
+  taxAmount: number;
+  total: number;
+  staffName: string;
+  warrantyMonths?: number;
+  note?: string;
+}
+
+export function exportQuoteXlsx(
+  quote: QuoteExportPayload,
+  settings: StoreSettings
+): void {
+  const quoteCode =
+    quote.code || `BG-${new Date().toISOString().slice(0, 10).replace(/-/g, '')}`;
+  const rows: (string | number)[][] = [
+    [settings.storeName.toUpperCase(), '', '', 'BẢNG BÁO GIÁ BÁN HÀNG'],
+    [`Hotline: ${settings.phone} · ${settings.address}`, '', '', `Mã báo giá: ${quoteCode}`],
+    [],
+    ['Khách hàng', quote.customerName || 'Khách lẻ', 'Số điện thoại', quote.customerPhone || '—'],
+    ['Ngày báo giá', formatDateTime(new Date().toISOString()), 'Nhân viên tư vấn', quote.staffName],
+    ['Bảo hành dự kiến', `${quote.warrantyMonths ?? 6} tháng`, 'Hiệu lực báo giá', '07 ngày kể từ ngày lập'],
+    ...(quote.note ? [['Ghi chú báo giá', quote.note]] : []),
+    [],
+    ['STT', 'Tên thiết bị / Sản phẩm', 'SKU / IMEI', 'SL', 'Đơn giá', 'Thành tiền'],
+    ...quote.items.map((item, idx) => [
+      idx + 1,
+      item.name,
+      item.skuOrImei,
+      item.qty,
+      item.unitPrice,
+      item.qty * item.unitPrice,
+    ]),
+    [],
+    ['', '', '', '', 'Tạm tính', quote.subtotal],
+    ['', '', '', '', 'Chiết khấu / Giảm giá', quote.discount],
+    ['', '', '', '', 'Thuế VAT', quote.taxAmount],
+    ['', '', '', '', 'TỔNG BÁO GIÁ', quote.total],
+  ];
+
+  const ws = XLSX.utils.aoa_to_sheet(rows);
+  ws['!cols'] = [
+    { wch: 16 },
+    { wch: 36 },
+    { wch: 20 },
+    { wch: 8 },
+    { wch: 16 },
+    { wch: 18 },
+  ];
+  const wb = XLSX.utils.book_new();
+  XLSX.utils.book_append_sheet(wb, ws, 'BaoGiaBanHang');
+  saveWorkbook(wb, `Bao-Gia-${quoteCode}.xlsx`);
+}
+
 export interface MonthlyAttendanceExportRow {
   staffName: string;
   staffRole: string;

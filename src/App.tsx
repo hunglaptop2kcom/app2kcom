@@ -48,7 +48,7 @@ import {
   ticketToSnapshot,
 } from './utils/qrPayload';
 import { isCompanyLunchBreakActive } from './utils/dispatchAndSchedule';
-import { canAccessNavTab, getFirstAllowedTab } from './utils/permissions';
+import { canAccessNavTab, getFirstAllowedTab, hasPermission } from './utils/permissions';
 
 const AppShell: React.FC = () => {
   const { state, updateSettings } = useErpStore();
@@ -63,6 +63,19 @@ const AppShell: React.FC = () => {
   const [helpOpen, setHelpOpen] = useState(false);
   const [lookupOpen, setLookupOpen] = useState(false);
   const [lookupQuery, setLookupQuery] = useState('');
+  const [companyNameDraft, setCompanyNameDraft] = useState('');
+  const [companySubtitleDraft, setCompanySubtitleDraft] = useState('Quản lý Bán lẻ & Sửa chữa');
+  const [companyPhoneDraft, setCompanyPhoneDraft] = useState('');
+  const [companyAddressDraft, setCompanyAddressDraft] = useState('');
+  const [companySetupDismissed, setCompanySetupDismissed] = useState(false);
+
+  const needsCompanySetup =
+    !companySetupDismissed &&
+    state.settings.companyConfigured === false &&
+    Boolean(
+      currentUser?.isPrimaryAdmin ||
+        (currentUser && hasPermission(currentUser, 'tab:admin'))
+    );
   const [qrViewSnapshot, setQrViewSnapshot] = useState<QrTicketSnapshot | null>(() => {
     if (typeof window === 'undefined') return null;
     const params = new URLSearchParams(window.location.search);
@@ -619,6 +632,96 @@ const AppShell: React.FC = () => {
             </div>
           )}
         </div>
+      </Modal>
+
+      {/* First-Run Company Name Setup Modal (2KCom Software) */}
+      <Modal
+        open={needsCompanySetup}
+        onClose={() => setCompanySetupDismissed(true)}
+        title="Thiết lập Tên Công Ty lần đầu — Phần mềm 2KCom"
+        subtitle="2KCom là tên phần mềm. Vui lòng nhập tên công ty / cửa hàng của bạn để hiển thị trên hệ thống và phiếu in."
+      >
+        <form
+          onSubmit={(e) => {
+            e.preventDefault();
+            if (!companyNameDraft.trim()) return;
+            updateSettings({
+              storeName: companyNameDraft.trim(),
+              subtitle: companySubtitleDraft.trim() || 'Quản lý Bán lẻ & Sửa chữa',
+              phone: companyPhoneDraft.trim() || state.settings.phone,
+              address: companyAddressDraft.trim() || state.settings.address,
+              companyConfigured: true,
+            });
+          }}
+          className="space-y-3 text-xs"
+        >
+          <div>
+            <label className="block font-medium text-slate-300 mb-1">
+              Tên công ty / Cửa hàng *
+            </label>
+            <input
+              type="text"
+              required
+              autoFocus
+              value={companyNameDraft}
+              onChange={(e) => setCompanyNameDraft(e.target.value)}
+              placeholder="VD: Công ty TNHH Tin Học ABC"
+              className="w-full rounded-lg border border-slate-700 bg-slate-900 px-3 py-2 text-sm font-semibold"
+            />
+          </div>
+          <div>
+            <label className="block font-medium text-slate-400 mb-1">
+              Mô tả / Ngành nghề
+            </label>
+            <input
+              type="text"
+              value={companySubtitleDraft}
+              onChange={(e) => setCompanySubtitleDraft(e.target.value)}
+              className="w-full rounded-lg border border-slate-700 bg-slate-900 px-3 py-2"
+            />
+          </div>
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+            <div>
+              <label className="block font-medium text-slate-400 mb-1">
+                Số điện thoại / Hotline
+              </label>
+              <input
+                type="text"
+                value={companyPhoneDraft}
+                onChange={(e) => setCompanyPhoneDraft(e.target.value)}
+                placeholder={state.settings.phone}
+                className="w-full rounded-lg border border-slate-700 bg-slate-900 px-3 py-2 font-mono"
+              />
+            </div>
+            <div>
+              <label className="block font-medium text-slate-400 mb-1">
+                Địa chỉ
+              </label>
+              <input
+                type="text"
+                value={companyAddressDraft}
+                onChange={(e) => setCompanyAddressDraft(e.target.value)}
+                placeholder={state.settings.address}
+                className="w-full rounded-lg border border-slate-700 bg-slate-900 px-3 py-2"
+              />
+            </div>
+          </div>
+          <div className="flex justify-end gap-2 pt-2">
+            <button
+              type="button"
+              onClick={() => setCompanySetupDismissed(true)}
+              className="rounded-lg border border-slate-700 px-4 py-2 text-slate-300"
+            >
+              Để sau
+            </button>
+            <button
+              type="submit"
+              className="rounded-lg bg-amber-500 px-5 py-2 font-bold text-slate-950 hover:bg-amber-400"
+            >
+              Lưu tên công ty &amp; Bắt đầu
+            </button>
+          </div>
+        </form>
       </Modal>
 
       {/* Help Modal */}

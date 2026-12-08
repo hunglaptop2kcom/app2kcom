@@ -28,6 +28,7 @@ import { useErpStore } from '../../store/useErpStore';
 import { daysSince, downloadCsv, formatDate, formatVnd } from '../../utils/format';
 import { getEffectiveHardwarePresets, HardwareQuickPreset } from '../../data/hardwarePresets';
 import { QrInventorySnapshot, QrOrderDeliverySnapshot } from '../../utils/qrPayload';
+import { exportQuoteXlsx } from '../../utils/voucherExport';
 import { Modal } from '../common/Modal';
 import { QuickSpecPicker } from '../common/QuickSpecPicker';
 import { InventoryQrModal } from '../common/InventoryQrModal';
@@ -886,6 +887,39 @@ export const DeviceInventoryView: React.FC<DeviceInventoryViewProps> = ({
                         <div className="inline-flex items-center gap-1">
                           {dev.status !== 'sold' && (
                             <>
+                              <button
+                                type="button"
+                                title="Xuất Báo giá máy bán ra Excel"
+                                onClick={() =>
+                                  exportQuoteXlsx(
+                                    {
+                                      code: `BG-${dev.imeiOrSerial.slice(-6) || dev.id.slice(-4)}`,
+                                      customerName: dev.reservedCustomerName || 'Khách hàng',
+                                      customerPhone: '—',
+                                      items: [
+                                        {
+                                          name: `${dev.brand} ${dev.model} (${dev.specs})`,
+                                          skuOrImei: dev.imeiOrSerial,
+                                          qty: 1,
+                                          unitPrice: dev.retailPrice,
+                                        },
+                                      ],
+                                      subtotal: dev.retailPrice,
+                                      discount: 0,
+                                      taxAmount: 0,
+                                      total: dev.retailPrice,
+                                      staffName: state.settings.storeName,
+                                      warrantyMonths: dev.warrantyMonths,
+                                      note: `Tình trạng: ${dev.condition}${dev.note ? ` · ${dev.note}` : ''}`,
+                                    },
+                                    state.settings
+                                  )
+                                }
+                                className="inline-flex items-center gap-1 rounded-lg border border-emerald-500/40 bg-emerald-500/10 px-2 py-1.5 text-[11px] font-medium text-emerald-300 hover:bg-emerald-500/20"
+                              >
+                                <FileSpreadsheet className="h-3 w-3" />
+                                <span>Báo giá</span>
+                              </button>
                               <button
                                 type="button"
                                 onClick={() => openSellModal(dev)}
