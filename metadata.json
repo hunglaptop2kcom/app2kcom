@@ -1,0 +1,6 @@
+{
+  "name": "2KCom - Quản lý Bán lẻ & Sửa chữa",
+  "description": "Hệ thống quản lý cửa hàng bán lẻ laptop, máy tính PC, linh kiện phụ kiện (POS) và quy trình sửa chữa 6 bước chuyên nghiệp.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

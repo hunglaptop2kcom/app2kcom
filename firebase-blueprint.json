@@ -1,0 +1,369 @@
+{
+  "entities": {
+    "AdminMarker": {
+      "title": "AdminMarker",
+      "description": "Trusted administrator marker document keyed by Firebase UID.",
+      "type": "object",
+      "properties": {
+        "uid": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "role": {
+          "type": "string",
+          "enum": ["admin"]
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": ["uid", "role", "createdAt"]
+    },
+    "UserProfilePublic": {
+      "title": "UserProfilePublic",
+      "description": "Minimal non-PII user profile record for workspace ownership.",
+      "type": "object",
+      "properties": {
+        "uid": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "displayName": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 80
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": ["uid", "displayName", "createdAt", "updatedAt"]
+    },
+    "UserPrivateInfo": {
+      "title": "UserPrivateInfo",
+      "description": "Isolated PII record containing user email address.",
+      "type": "object",
+      "properties": {
+        "uid": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "email": {
+          "type": "string",
+          "format": "email",
+          "minLength": 3,
+          "maxLength": 160
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": ["uid", "email", "createdAt", "updatedAt"]
+    },
+    "WorkspaceSummary": {
+      "title": "WorkspaceSummary",
+      "description": "Store workspace summary counters synced to Cloud Firestore.",
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "ownerId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "storeName": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 100
+        },
+        "repairCount": { "type": "integer" },
+        "deviceCount": { "type": "integer" },
+        "partCount": { "type": "integer" },
+        "orderCount": { "type": "integer" },
+        "customerCount": { "type": "integer" },
+        "staffCount": { "type": "integer" },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "id",
+        "ownerId",
+        "storeName",
+        "repairCount",
+        "deviceCount",
+        "partCount",
+        "orderCount",
+        "customerCount",
+        "staffCount",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "FirestoreRepairRecord": {
+      "title": "FirestoreRepairRecord",
+      "description": "Cloud-synced repair workflow tracking record.",
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "ownerId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "workspaceId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "code": {
+          "type": "string",
+          "minLength": 2,
+          "maxLength": 40
+        },
+        "deviceName": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 140
+        },
+        "step": { "type": "integer" },
+        "outcome": {
+          "type": "string",
+          "enum": ["active", "completed", "returned_unrepaired"]
+        },
+        "waitingForParts": { "type": "boolean" },
+        "quotedPrice": { "type": "number" },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "id",
+        "ownerId",
+        "workspaceId",
+        "code",
+        "deviceName",
+        "step",
+        "outcome",
+        "waitingForParts",
+        "quotedPrice",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "FirestoreCalendarLink": {
+      "title": "FirestoreCalendarLink",
+      "description": "Google Calendar appointment linked to a workspace repair or onsite task.",
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "ownerId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "workspaceId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "calendarId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 160
+        },
+        "eventId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 160
+        },
+        "summary": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 200
+        },
+        "startIso": {
+          "type": "string",
+          "minLength": 10,
+          "maxLength": 64
+        },
+        "endIso": {
+          "type": "string",
+          "minLength": 10,
+          "maxLength": 64
+        },
+        "repairCode": {
+          "type": "string",
+          "maxLength": 40
+        },
+        "status": {
+          "type": "string",
+          "enum": ["scheduled", "completed", "cancelled"]
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "id",
+        "ownerId",
+        "workspaceId",
+        "calendarId",
+        "eventId",
+        "summary",
+        "startIso",
+        "endIso",
+        "status",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "FirestoreSheetExport": {
+      "title": "FirestoreSheetExport",
+      "description": "Metadata log of Google Sheets reports exported by the workspace.",
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "ownerId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "workspaceId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "spreadsheetId": {
+          "type": "string",
+          "minLength": 5,
+          "maxLength": 160
+        },
+        "spreadsheetUrl": {
+          "type": "string",
+          "minLength": 10,
+          "maxLength": 512
+        },
+        "title": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 160
+        },
+        "sheetType": {
+          "type": "string",
+          "enum": ["overview", "repairs", "inventory", "sales", "commissions", "full"]
+        },
+        "rowCount": { "type": "integer" },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "id",
+        "ownerId",
+        "workspaceId",
+        "spreadsheetId",
+        "spreadsheetUrl",
+        "title",
+        "sheetType",
+        "rowCount",
+        "createdAt",
+        "updatedAt"
+      ]
+    }
+  },
+  "firestore": {
+    "/admins/{userId}": {
+      "schema": { "$ref": "#/entities/AdminMarker" },
+      "description": "Trusted administrator marker collection."
+    },
+    "/users/{userId}": {
+      "schema": { "$ref": "#/entities/UserProfilePublic" },
+      "description": "User public profile document (no PII)."
+    },
+    "/users/{userId}/private/{docId}": {
+      "schema": { "$ref": "#/entities/UserPrivateInfo" },
+      "description": "Isolated private PII collection for user email."
+    },
+    "/users/{userId}/workspaces/{workspaceId}": {
+      "schema": { "$ref": "#/entities/WorkspaceSummary" },
+      "description": "Workspace summary snapshots synced to Firestore."
+    },
+    "/users/{userId}/workspaces/{workspaceId}/repairs/{repairId}": {
+      "schema": { "$ref": "#/entities/FirestoreRepairRecord" },
+      "description": "Cloud-synced repair tickets under a workspace."
+    },
+    "/users/{userId}/workspaces/{workspaceId}/calendarLinks/{linkId}": {
+      "schema": { "$ref": "#/entities/FirestoreCalendarLink" },
+      "description": "Google Calendar appointments linked to a workspace."
+    },
+    "/users/{userId}/workspaces/{workspaceId}/sheetExports/{exportId}": {
+      "schema": { "$ref": "#/entities/FirestoreSheetExport" },
+      "description": "Google Sheets export history linked to a workspace."
+    }
+  }
+}

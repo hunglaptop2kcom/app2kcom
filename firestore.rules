@@ -1,0 +1,361 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    // 1. Global Safety Net
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    // 2. Hardened Global Helpers
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isVerifiedEmail() {
+      return isSignedIn() && request.auth.token.email_verified == true;
+    }
+
+    function isOwner(userId) {
+      return isVerifiedEmail() && request.auth.uid == userId;
+    }
+
+    function isAdmin() {
+      return isVerifiedEmail() && (
+        request.auth.token.email == 'hunglaptop.2kcom@gmail.com' ||
+        exists(/databases/$(database)/documents/admins/$(request.auth.uid))
+      );
+    }
+
+    function isValidDisplayName(val) {
+      return val is string && val.size() >= 1 && val.size() <= 80;
+    }
+
+    function isValidEmailStr(val) {
+      return val is string && val.size() >= 3 && val.size() <= 160;
+    }
+
+    function isValidAdminMarker(data, userId) {
+      return data.keys().hasAll(['uid', 'role', 'createdAt'])
+        && data.keys().hasOnly(['uid', 'role', 'createdAt'])
+        && isValidId(data.uid)
+        && data.uid == userId
+        && data.role == 'admin'
+        && data.createdAt is timestamp;
+    }
+
+    function isValidUserPublic(data, userId) {
+      return data.keys().hasAll(['uid', 'displayName', 'createdAt', 'updatedAt'])
+        && data.keys().hasOnly(['uid', 'displayName', 'createdAt', 'updatedAt'])
+        && isValidId(data.uid)
+        && data.uid == userId
+        && isValidDisplayName(data.displayName)
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidUserPrivate(data, userId) {
+      return data.keys().hasAll(['uid', 'email', 'createdAt', 'updatedAt'])
+        && data.keys().hasOnly(['uid', 'email', 'createdAt', 'updatedAt'])
+        && isValidId(data.uid)
+        && data.uid == userId
+        && isValidEmailStr(data.email)
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidWorkspace(data, userId, workspaceId) {
+      return data.keys().hasAll([
+          'id', 'ownerId', 'storeName',
+          'repairCount', 'deviceCount', 'partCount',
+          'orderCount', 'customerCount', 'staffCount',
+          'createdAt', 'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'id', 'ownerId', 'storeName',
+          'repairCount', 'deviceCount', 'partCount',
+          'orderCount', 'customerCount', 'staffCount',
+          'createdAt', 'updatedAt'
+        ])
+        && isValidId(data.id)
+        && data.id == workspaceId
+        && isValidId(data.ownerId)
+        && data.ownerId == userId
+        && data.storeName is string && data.storeName.size() >= 1 && data.storeName.size() <= 100
+        && data.repairCount is int && data.repairCount >= 0 && data.repairCount <= 1000000
+        && data.deviceCount is int && data.deviceCount >= 0 && data.deviceCount <= 1000000
+        && data.partCount is int && data.partCount >= 0 && data.partCount <= 1000000
+        && data.orderCount is int && data.orderCount >= 0 && data.orderCount <= 1000000
+        && data.customerCount is int && data.customerCount >= 0 && data.customerCount <= 1000000
+        && data.staffCount is int && data.staffCount >= 0 && data.staffCount <= 10000
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidRepairRecord(data, userId, workspaceId, repairId) {
+      return data.keys().hasAll([
+          'id', 'ownerId', 'workspaceId', 'code', 'deviceName',
+          'step', 'outcome', 'waitingForParts', 'quotedPrice',
+          'createdAt', 'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'id', 'ownerId', 'workspaceId', 'code', 'deviceName',
+          'step', 'outcome', 'waitingForParts', 'quotedPrice',
+          'createdAt', 'updatedAt'
+        ])
+        && isValidId(data.id)
+        && data.id == repairId
+        && isValidId(data.ownerId)
+        && data.ownerId == userId
+        && isValidId(data.workspaceId)
+        && data.workspaceId == workspaceId
+        && data.code is string && data.code.size() >= 2 && data.code.size() <= 40
+        && data.deviceName is string && data.deviceName.size() >= 1 && data.deviceName.size() <= 140
+        && data.step is int && data.step >= 1 && data.step <= 6
+        && data.outcome in ['active', 'completed', 'returned_unrepaired']
+        && data.waitingForParts is bool
+        && data.quotedPrice is number && data.quotedPrice >= 0 && data.quotedPrice <= 1000000000
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidCalendarLink(data, userId, workspaceId, linkId) {
+      return data.keys().hasAll([
+          'id', 'ownerId', 'workspaceId', 'calendarId', 'eventId',
+          'summary', 'startIso', 'endIso', 'status',
+          'createdAt', 'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'id', 'ownerId', 'workspaceId', 'calendarId', 'eventId',
+          'summary', 'startIso', 'endIso', 'repairCode', 'status',
+          'createdAt', 'updatedAt'
+        ])
+        && isValidId(data.id)
+        && data.id == linkId
+        && isValidId(data.ownerId)
+        && data.ownerId == userId
+        && isValidId(data.workspaceId)
+        && data.workspaceId == workspaceId
+        && data.calendarId is string && data.calendarId.size() >= 1 && data.calendarId.size() <= 160
+        && data.eventId is string && data.eventId.size() >= 1 && data.eventId.size() <= 160
+        && data.summary is string && data.summary.size() >= 1 && data.summary.size() <= 200
+        && data.startIso is string && data.startIso.size() >= 10 && data.startIso.size() <= 64
+        && data.endIso is string && data.endIso.size() >= 10 && data.endIso.size() <= 64
+        && (!('repairCode' in data) || (data.repairCode is string && data.repairCode.size() <= 40))
+        && data.status in ['scheduled', 'completed', 'cancelled']
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidSheetExport(data, userId, workspaceId, exportId) {
+      return data.keys().hasAll([
+          'id', 'ownerId', 'workspaceId', 'spreadsheetId', 'spreadsheetUrl',
+          'title', 'sheetType', 'rowCount', 'createdAt', 'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'id', 'ownerId', 'workspaceId', 'spreadsheetId', 'spreadsheetUrl',
+          'title', 'sheetType', 'rowCount', 'createdAt', 'updatedAt'
+        ])
+        && isValidId(data.id)
+        && data.id == exportId
+        && isValidId(data.ownerId)
+        && data.ownerId == userId
+        && isValidId(data.workspaceId)
+        && data.workspaceId == workspaceId
+        && data.spreadsheetId is string && data.spreadsheetId.size() >= 5 && data.spreadsheetId.size() <= 160
+        && data.spreadsheetUrl is string && data.spreadsheetUrl.size() >= 10 && data.spreadsheetUrl.size() <= 512
+        && data.title is string && data.title.size() >= 1 && data.title.size() <= 160
+        && data.sheetType in ['overview', 'repairs', 'inventory', 'sales', 'commissions', 'full']
+        && data.rowCount is int && data.rowCount >= 0 && data.rowCount <= 500000
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function ownsParentWorkspace(userId, workspaceId) {
+      return exists(/databases/$(database)/documents/users/$(userId)/workspaces/$(workspaceId))
+        && get(/databases/$(database)/documents/users/$(userId)/workspaces/$(workspaceId)).data.ownerId == request.auth.uid;
+    }
+
+    // 3. Admins collection
+    match /admins/{userId} {
+      allow get: if isValidId(userId) && (isOwner(userId) || isAdmin());
+      allow list: if isAdmin();
+      allow create: if isValidId(userId)
+        && isAdmin()
+        && isValidAdminMarker(incoming(), userId)
+        && incoming().createdAt == request.time;
+      allow update: if false;
+      allow delete: if isValidId(userId) && isAdmin();
+    }
+
+    // 4. User public profile (non-PII)
+    match /users/{userId} {
+      allow get: if isValidId(userId) && (isOwner(userId) || isAdmin());
+      allow list: if isVerifiedEmail() && (resource.data.uid == request.auth.uid || isAdmin());
+      allow create: if isValidId(userId)
+        && isOwner(userId)
+        && isValidUserPublic(incoming(), userId)
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time;
+      allow update: if isValidId(userId)
+        && isValidUserPublic(incoming(), userId)
+        && incoming().uid == existing().uid
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && (
+          isAdmin() ||
+          (isOwner(userId) && incoming().diff(existing()).affectedKeys().hasOnly(['displayName', 'updatedAt']))
+        );
+      allow delete: if isValidId(userId) && isAdmin();
+
+      // 5. Private PII isolation
+      match /private/{docId} {
+        allow get: if isValidId(docId) && docId == 'info' && (isOwner(userId) || isAdmin());
+        allow list: if false;
+        allow create: if isValidId(docId)
+          && docId == 'info'
+          && isOwner(userId)
+          && isValidUserPrivate(incoming(), userId)
+          && incoming().createdAt == request.time
+          && incoming().updatedAt == request.time;
+        allow update: if isValidId(docId)
+          && docId == 'info'
+          && isValidUserPrivate(incoming(), userId)
+          && incoming().uid == existing().uid
+          && incoming().createdAt == existing().createdAt
+          && incoming().updatedAt == request.time
+          && (
+            isAdmin() ||
+            (isOwner(userId) && incoming().diff(existing()).affectedKeys().hasOnly(['email', 'updatedAt']))
+          );
+        allow delete: if isValidId(docId) && isAdmin();
+      }
+
+      // 6. Workspaces
+      match /workspaces/{workspaceId} {
+        allow get: if isValidId(workspaceId) && (isOwner(userId) || isAdmin());
+        allow list: if isVerifiedEmail() && (resource.data.ownerId == request.auth.uid || isAdmin());
+        allow create: if isValidId(workspaceId)
+          && isOwner(userId)
+          && isValidWorkspace(incoming(), userId, workspaceId)
+          && incoming().createdAt == request.time
+          && incoming().updatedAt == request.time;
+        allow update: if isValidId(workspaceId)
+          && isValidWorkspace(incoming(), userId, workspaceId)
+          && incoming().id == existing().id
+          && incoming().ownerId == existing().ownerId
+          && incoming().createdAt == existing().createdAt
+          && incoming().updatedAt == request.time
+          && (
+            isAdmin() ||
+            (isOwner(userId) && incoming().diff(existing()).affectedKeys().hasOnly([
+              'storeName', 'repairCount', 'deviceCount', 'partCount',
+              'orderCount', 'customerCount', 'staffCount', 'updatedAt'
+            ]))
+          );
+        allow delete: if isValidId(workspaceId) && (isOwner(userId) || isAdmin());
+
+        // 7. Workspace Repairs Subcollection
+        match /repairs/{repairId} {
+          allow get: if isValidId(repairId) && (isOwner(userId) || isAdmin());
+          allow list: if isVerifiedEmail() && (resource.data.ownerId == request.auth.uid || isAdmin());
+          allow create: if isValidId(repairId)
+            && isOwner(userId)
+            && isValidRepairRecord(incoming(), userId, workspaceId, repairId)
+            && incoming().createdAt == request.time
+            && incoming().updatedAt == request.time
+            && ownsParentWorkspace(userId, workspaceId);
+          allow update: if isValidId(repairId)
+            && isValidRepairRecord(incoming(), userId, workspaceId, repairId)
+            && incoming().id == existing().id
+            && incoming().ownerId == existing().ownerId
+            && incoming().workspaceId == existing().workspaceId
+            && incoming().createdAt == existing().createdAt
+            && incoming().updatedAt == request.time
+            && ownsParentWorkspace(userId, workspaceId)
+            && (
+              isAdmin() ||
+              (
+                isOwner(userId)
+                && existing().outcome == 'active'
+                && incoming().diff(existing()).affectedKeys().hasOnly([
+                  'deviceName', 'step', 'outcome', 'waitingForParts', 'quotedPrice', 'updatedAt'
+                ])
+              )
+            );
+          allow delete: if isValidId(repairId) && (isOwner(userId) || isAdmin());
+        }
+
+        // 8. Workspace Calendar Links Subcollection
+        match /calendarLinks/{linkId} {
+          allow get: if isValidId(linkId) && (isOwner(userId) || isAdmin());
+          allow list: if isVerifiedEmail() && (resource.data.ownerId == request.auth.uid || isAdmin());
+          allow create: if isValidId(linkId)
+            && isOwner(userId)
+            && isValidCalendarLink(incoming(), userId, workspaceId, linkId)
+            && incoming().createdAt == request.time
+            && incoming().updatedAt == request.time
+            && ownsParentWorkspace(userId, workspaceId);
+          allow update: if isValidId(linkId)
+            && isValidCalendarLink(incoming(), userId, workspaceId, linkId)
+            && incoming().id == existing().id
+            && incoming().ownerId == existing().ownerId
+            && incoming().workspaceId == existing().workspaceId
+            && incoming().createdAt == existing().createdAt
+            && incoming().updatedAt == request.time
+            && ownsParentWorkspace(userId, workspaceId)
+            && (
+              isAdmin() ||
+              (
+                isOwner(userId)
+                && existing().status == 'scheduled'
+                && incoming().diff(existing()).affectedKeys().hasOnly([
+                  'summary', 'startIso', 'endIso', 'repairCode', 'status', 'updatedAt'
+                ])
+              )
+            );
+          allow delete: if isValidId(linkId) && (isOwner(userId) || isAdmin());
+        }
+
+        // 9. Workspace Google Sheet Exports Subcollection
+        match /sheetExports/{exportId} {
+          allow get: if isValidId(exportId) && (isOwner(userId) || isAdmin());
+          allow list: if isVerifiedEmail() && (resource.data.ownerId == request.auth.uid || isAdmin());
+          allow create: if isValidId(exportId)
+            && isOwner(userId)
+            && isValidSheetExport(incoming(), userId, workspaceId, exportId)
+            && incoming().createdAt == request.time
+            && incoming().updatedAt == request.time
+            && ownsParentWorkspace(userId, workspaceId);
+          allow update: if isValidId(exportId)
+            && isValidSheetExport(incoming(), userId, workspaceId, exportId)
+            && incoming().id == existing().id
+            && incoming().ownerId == existing().ownerId
+            && incoming().workspaceId == existing().workspaceId
+            && incoming().createdAt == existing().createdAt
+            && incoming().updatedAt == request.time
+            && ownsParentWorkspace(userId, workspaceId)
+            && (
+              isAdmin() ||
+              (isOwner(userId) && incoming().diff(existing()).affectedKeys().hasOnly([
+                'title', 'rowCount', 'updatedAt'
+              ]))
+            );
+          allow delete: if isValidId(exportId) && (isOwner(userId) || isAdmin());
+        }
+      }
+    }
+  }
+}
