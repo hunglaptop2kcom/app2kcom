@@ -5,7 +5,7 @@ release/
 coverage/
 .wrangler/
 .dev.vars
-data/
+/data/
 backups/
 .DS_Store
 *.log

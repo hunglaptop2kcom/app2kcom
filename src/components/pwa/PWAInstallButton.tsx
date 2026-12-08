@@ -37,7 +37,7 @@ export const PWAInstallButton: React.FC<{ compact?: boolean }> = ({ compact = fa
       <Modal
         open={showGuide}
         onClose={() => setShowGuide(false)}
-        title="Cài đặt 2KCom như ứng dụng độc lập (PWA)"
+        title="Cài đặt 2KCom ERP như ứng dụng độc lập (PWA)"
         subtitle="Hoạt động toàn màn hình và lưu dữ liệu ngoại tuyến trên thiết bị"
         maxWidth="md"
       >

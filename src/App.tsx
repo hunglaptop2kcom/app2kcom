@@ -634,12 +634,12 @@ const AppShell: React.FC = () => {
         </div>
       </Modal>
 
-      {/* First-Run Company Name Setup Modal (2KCom Software) */}
+      {/* First-Run Company Name Setup Modal (2KCom ERP) */}
       <Modal
         open={needsCompanySetup}
         onClose={() => setCompanySetupDismissed(true)}
-        title="Thiết lập Tên Công Ty lần đầu — Phần mềm 2KCom"
-        subtitle="2KCom là tên phần mềm. Vui lòng nhập tên công ty / cửa hàng của bạn để hiển thị trên hệ thống và phiếu in."
+        title="Thiết lập Tên Công Ty lần đầu — Phần mềm 2KCom ERP"
+        subtitle="2KCom ERP là tên phần mềm. Vui lòng nhập tên công ty / cửa hàng của bạn để hiển thị trên hệ thống và phiếu in."
       >
         <form
           onSubmit={(e) => {
@@ -756,9 +756,16 @@ const AppShell: React.FC = () => {
 export default function App() {
   return (
     <AuthProvider>
-      <ErpProvider>
-        <AppShell />
-      </ErpProvider>
+      <TenantErpShell />
     </AuthProvider>
   );
 }
+
+const TenantErpShell: React.FC = () => {
+  const { storeId } = useAuthStore();
+  return (
+    <ErpProvider key={storeId}>
+      <AppShell />
+    </ErpProvider>
+  );
+};

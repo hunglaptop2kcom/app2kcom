@@ -355,29 +355,11 @@ export class ErpHub extends DurableObject<WorkerEnv> {
         );
       `);
 
-      // Seed default admin account if auth_store is empty
-      const existingAuth = this.getKv<AuthStoreData>('auth_store');
-      if (!existingAuth || !Array.isArray(existingAuth.accounts) || existingAuth.accounts.length === 0) {
-        const defaultHash = await hashPassword('admin123');
-        this.setKv<AuthStoreData>('auth_store', {
-          accounts: [
-            {
-              id: `acc_${randomHex(6)}`,
-              staffId: 'st_1',
-              staffName: 'Quản trị hệ thống',
-              role: 'Quản trị hệ thống',
-              username: 'admin',
-              passwordHash: defaultHash,
-              permissions: [...ALL_PERMISSIONS],
-              active: true,
-              isPrimaryAdmin: true,
-              isDefaultPassword: true,
-              createdAt: new Date().toISOString(),
-            },
-          ],
-        });
-      }
     });
+  }
+
+  private isLegacyStore(request: Request): boolean {
+    return (request.headers.get('x-store-id') || 'default').trim().toLowerCase() === 'default';
   }
 
   private getKv<T>(key: string): T | null {
@@ -861,7 +843,7 @@ export class ErpHub extends DurableObject<WorkerEnv> {
         hasAccounts: authStore.accounts.length > 0,
         needsBootstrap: authStore.accounts.length === 0,
         usingDefaultAdminPassword: Boolean(primaryAdmin?.isDefaultPassword),
-        envPasscodeConfigured: Boolean(envPass),
+        envPasscodeConfigured: this.isLegacyStore(request) && Boolean(envPass),
         syncRevision: syncStore.revision,
         hasSyncedState: Boolean(syncStore.state),
       });
@@ -966,6 +948,7 @@ export class ErpHub extends DurableObject<WorkerEnv> {
       let matched = authStore.accounts.find((a) => a.username === username);
 
       if (
+        this.isLegacyStore(request) &&
         envPass &&
         (username === 'admin' || matched?.isPrimaryAdmin) &&
         (await safeCompareStrings(password, envPass))
@@ -1098,6 +1081,7 @@ export class ErpHub extends DurableObject<WorkerEnv> {
 
       const envPass = (this.env.ADMIN_BOOT_PASSCODE || '').trim();
       const matchesBackupPass =
+        this.isLegacyStore(request) &&
         Boolean(envPass) &&
         Boolean(resolved.account.isPrimaryAdmin) &&
         (await safeCompareStrings(currentPassword, envPass));

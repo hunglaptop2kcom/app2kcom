@@ -8,14 +8,23 @@ import {
   Laptop,
   AlertTriangle,
   ArrowRight,
+  Check,
   CheckCircle2,
+  Copy,
   Loader2,
+  Store,
 } from 'lucide-react';
 import { useAuthStore } from '../../store/useAuthStore';
-import { detectDeviceMetadata } from '../../utils/authSession';
+import {
+  createStoreId,
+  detectDeviceMetadata,
+  normalizeStoreId,
+} from '../../utils/authSession';
 
 export const LoginGate: React.FC = () => {
   const {
+    storeId,
+    selectStore,
     loadingAuth,
     needsBootstrap,
     usingDefaultAdminPassword,
@@ -43,6 +52,12 @@ export const LoginGate: React.FC = () => {
 
   const [submitting, setSubmitting] = useState(false);
   const [errorMsg, setErrorMsg] = useState('');
+  const [storeIdInput, setStoreIdInput] = useState('');
+  const [copiedStoreId, setCopiedStoreId] = useState(false);
+
+  useEffect(() => {
+    setStoreIdInput(storeId);
+  }, [storeId]);
 
   useEffect(() => {
     if (usingDefaultAdminPassword && !username) {
@@ -105,6 +120,128 @@ export const LoginGate: React.FC = () => {
     }
   };
 
+  const handleJoinStore = (e: React.FormEvent) => {
+    e.preventDefault();
+    setErrorMsg('');
+    const normalized = normalizeStoreId(storeIdInput);
+    if (!normalized) {
+      setErrorMsg('ID cửa hàng cần từ 6–64 ký tự chữ, số, dấu gạch ngang hoặc gạch dưới.');
+      return;
+    }
+    if (!selectStore(normalized)) {
+      setErrorMsg('Không thể lưu ID cửa hàng trên thiết bị này.');
+    }
+  };
+
+  const handleCreateStore = () => {
+    setErrorMsg('');
+    try {
+      const id = createStoreId();
+      if (!selectStore(id)) {
+        setErrorMsg('Không thể lưu ID cửa hàng trên thiết bị này.');
+        return;
+      }
+      setStoreIdInput(id);
+    } catch {
+      setErrorMsg('Trình duyệt không hỗ trợ tạo ID cửa hàng an toàn.');
+    }
+  };
+
+  const handleCopyStoreId = async () => {
+    if (!storeId) return;
+    try {
+      await navigator.clipboard.writeText(storeId);
+      setCopiedStoreId(true);
+      window.setTimeout(() => setCopiedStoreId(false), 2000);
+    } catch {
+      setErrorMsg('Không thể sao chép tự động. Hãy chọn và sao chép ID cửa hàng.');
+    }
+  };
+
+  const handleChangeStore = () => {
+    setErrorMsg('');
+    setStoreIdInput('');
+    selectStore('');
+  };
+
+  if (!storeId) {
+    return (
+      <div className="min-h-screen bg-[#0b111b] text-slate-100 flex items-center justify-center p-4 sm:p-6">
+        <div className="w-full max-w-md space-y-5">
+          <div className="text-center space-y-2">
+            <div className="mx-auto flex h-12 w-12 items-center justify-center rounded-xl bg-emerald-600 text-white font-bold text-lg shadow-lg shadow-emerald-950/50">
+              2K
+            </div>
+            <div>
+              <h1 className="text-xl font-bold tracking-tight text-white">2KCom ERP</h1>
+              <p className="text-xs text-slate-400 mt-1">
+                Mỗi ID là một cửa hàng riêng, dữ liệu và tài khoản không dùng chung.
+              </p>
+            </div>
+          </div>
+
+          {errorMsg && (
+            <div className="rounded-xl border border-rose-500/40 bg-rose-500/10 px-4 py-3 text-xs text-rose-200 flex items-start gap-2.5">
+              <AlertTriangle className="h-4 w-4 text-rose-400 shrink-0 mt-0.5" />
+              <span>{errorMsg}</span>
+            </div>
+          )}
+
+          <form
+            onSubmit={handleJoinStore}
+            className="rounded-2xl border border-slate-800 bg-[#111927] p-6 space-y-4 shadow-2xl"
+          >
+            <div className="flex items-start gap-3 border-b border-slate-800 pb-4">
+              <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-sky-500/15 text-sky-400">
+                <Store className="h-5 w-5" />
+              </div>
+              <div>
+                <h2 className="text-sm font-bold text-white">Kết nối cửa hàng</h2>
+                <p className="text-[11px] text-slate-400 mt-0.5">
+                  Nhập ID cửa hàng đã được chia sẻ, hoặc tạo ID mới cho cửa hàng của bạn.
+                </p>
+              </div>
+            </div>
+
+            <div>
+              <label className="block font-medium text-slate-300 mb-1 text-xs">
+                ID cửa hàng
+              </label>
+              <input
+                type="text"
+                value={storeIdInput}
+                onChange={(e) => setStoreIdInput(e.target.value)}
+                maxLength={64}
+                placeholder="Ví dụ: store_..."
+                className="w-full rounded-lg border border-slate-700 bg-[#0e1523] px-3.5 py-2.5 text-sm font-mono text-white focus:border-amber-500 focus:outline-none"
+              />
+            </div>
+
+            <button
+              type="submit"
+              className="w-full inline-flex items-center justify-center gap-2 rounded-xl bg-amber-500 py-3 text-sm font-bold text-slate-950 hover:bg-amber-400 transition-colors"
+            >
+              <ArrowRight className="h-4 w-4" />
+              <span>Tiếp tục với ID này</span>
+            </button>
+            <button
+              type="button"
+              onClick={handleCreateStore}
+              className="w-full inline-flex items-center justify-center gap-2 rounded-xl border border-sky-500/40 bg-sky-500/10 py-3 text-sm font-semibold text-sky-300 hover:bg-sky-500/20 transition-colors"
+            >
+              <Store className="h-4 w-4" />
+              <span>Tạo cửa hàng mới</span>
+            </button>
+          </form>
+
+          <p className="text-center text-[11px] text-slate-500">
+            Các chi nhánh cùng một cửa hàng dùng chung ID; cửa hàng độc lập cần tạo ID khác.
+          </p>
+        </div>
+      </div>
+    );
+  }
+
   if (loadingAuth) {
     return (
       <div className="min-h-screen bg-[#0b111b] text-slate-100 flex items-center justify-center p-6">
@@ -126,7 +263,7 @@ export const LoginGate: React.FC = () => {
           </div>
           <div>
             <h1 className="text-xl font-bold tracking-tight text-white">
-              2KCom · Hệ thống Quản lý &amp; Kết nối Đa thiết bị
+              2KCom ERP · Hệ thống Quản lý &amp; Kết nối Đa thiết bị
             </h1>
             <p className="text-xs text-slate-400 mt-1">
               Đăng nhập bằng tài khoản nhân viên do Quản trị viên cấp · Đồng bộ tức thì mọi nơi
@@ -146,6 +283,28 @@ export const LoginGate: React.FC = () => {
             onSubmit={handleBootstrapSubmit}
             className="rounded-2xl border border-amber-500/40 bg-[#111927] p-6 space-y-4 shadow-2xl"
           >
+            <div className="rounded-lg border border-sky-500/30 bg-sky-500/10 px-3 py-2.5 text-[11px] text-sky-100 flex items-center justify-between gap-2">
+              <span className="min-w-0">
+                ID cửa hàng: <code className="font-mono break-all">{storeId}</code>
+              </span>
+              <button
+                type="button"
+                onClick={() => void handleCopyStoreId()}
+                disabled={submitting}
+                className="inline-flex shrink-0 items-center gap-1 rounded-md border border-sky-500/40 px-2 py-1 font-semibold hover:bg-sky-500/20"
+              >
+                {copiedStoreId ? <Check className="h-3 w-3" /> : <Copy className="h-3 w-3" />}
+                <span>{copiedStoreId ? 'Đã chép' : 'Sao chép ID'}</span>
+              </button>
+              <button
+                type="button"
+                onClick={handleChangeStore}
+                disabled={submitting}
+                className="shrink-0 rounded-md border border-sky-500/40 px-2 py-1 font-semibold hover:bg-sky-500/20 disabled:opacity-50"
+              >
+                Đổi
+              </button>
+            </div>
             <div className="flex items-start gap-3 border-b border-slate-800 pb-4">
               <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-amber-500/15 text-amber-400">
                 <ShieldCheck className="h-5 w-5" />
@@ -253,6 +412,19 @@ export const LoginGate: React.FC = () => {
             onSubmit={handleLoginSubmit}
             className="rounded-2xl border border-slate-800 bg-[#111927] p-6 space-y-4 shadow-2xl"
           >
+            <div className="rounded-lg border border-sky-500/30 bg-sky-500/10 px-3 py-2.5 text-[11px] text-sky-100 flex items-center justify-between gap-2">
+              <span className="min-w-0">
+                ID cửa hàng: <code className="font-mono break-all">{storeId}</code>
+              </span>
+              <button
+                type="button"
+                onClick={handleChangeStore}
+                disabled={submitting}
+                className="shrink-0 rounded-md border border-sky-500/40 px-2 py-1 font-semibold hover:bg-sky-500/20"
+              >
+                Đổi cửa hàng
+              </button>
+            </div>
             {/* Mode Switcher */}
             <div className="grid grid-cols-2 gap-1.5 rounded-xl border border-slate-800 bg-[#0e1523] p-1 text-xs">
               <button
