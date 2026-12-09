@@ -51,6 +51,13 @@ Trong trang cấu hình Telegram, trạng thái kết nối xác minh token bằ
 
 Tải file `2KCom ERP Setup` từ mục Releases trên GitHub và chạy trình cài đặt. Bản cài đặt tự mở ứng dụng Cloudflare Worker tại `https://2kcom-erp.hunglaptop-2kcom.workers.dev`; dữ liệu và API dùng chung với ứng dụng web. Khi chạy Electron trong môi trường phát triển, ứng dụng tiếp tục dùng bản frontend `dist` local. Có thể ghi đè URL bằng tham số `--url=https://...` hoặc biến môi trường `ELECTRON_START_URL`.
 
+## Cập nhật Web và ứng dụng Windows
+
+- **Web/PWA:** sau khi phiên bản mới được triển khai lên Cloudflare, Service Worker sẽ tải bản mới và thông báo để áp dụng. Ứng dụng cũng kiểm tra GitHub Releases định kỳ và hiển thị liên kết khi có phiên bản mới.
+- **Electron/Windows:** ứng dụng kiểm tra GitHub Releases khi khởi động và mỗi 6 giờ, tự tải bản mới ở nền, rồi hiện nút **Khởi động lại & cài đặt**. Không tự thoát khi nhân viên đang làm việc; bản đã tải sẽ tự cài khi thoát ứng dụng.
+- Khi phát hành bản Windows, tăng `version` trong `package.json` và tạo GitHub Release với tag trùng phiên bản (ví dụ `v1.1.0`). Workflow `Build Electron release assets` kiểm tra tag, chạy kiểm tra TypeScript, đóng gói Windows và tải lên installer, `latest.yml` cùng `.blockmap` để electron-updater dùng.
+- Release `v1.0.0` hiện tại chỉ có installer, chưa có metadata cập nhật tự động. Người đang dùng bản này cần cài thủ công một lần bản đầu tiên có updater; các bản tiếp theo sẽ cập nhật tự động.
+
 ## Chạy thử trên máy cá nhân (Local)
 
 ```bash

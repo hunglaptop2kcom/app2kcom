@@ -35,6 +35,7 @@ import { QrGeneratorCenterView } from './components/views/QrGeneratorCenterView'
 import { SalesQuotesView } from './components/views/SalesQuotesView';
 import { SalesQuoteQrPortalView } from './components/views/SalesQuoteQrPortalView';
 import { ErrorBoundary } from './components/common/ErrorBoundary';
+import { UpdateCenter } from './components/common/UpdateCenter';
 import { formatVnd } from './utils/format';
 import { RepairTicket } from './types/erp';
 import {
@@ -777,6 +778,7 @@ export default function App() {
   return (
     <AuthProvider>
       <TenantErpShell />
+      <UpdateCenter />
     </AuthProvider>
   );
 }

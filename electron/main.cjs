@@ -1,4 +1,5 @@
-const { app, BrowserWindow, shell } = require('electron');
+const { app, BrowserWindow, ipcMain, shell } = require('electron');
+const { autoUpdater } = require('electron-updater');
 const http = require('node:http');
 const fs = require('node:fs');
 const path = require('node:path');
@@ -21,6 +22,73 @@ const MIME_TYPES = {
 };
 
 let staticServer = null;
+let mainWindow = null;
+let updateState = {
+  state: 'idle',
+  currentVersion: app.getVersion(),
+};
+
+function publishUpdateState(nextState) {
+  updateState = { ...updateState, ...nextState, currentVersion: app.getVersion() };
+  if (mainWindow && !mainWindow.isDestroyed()) {
+    mainWindow.webContents.send('app-updates:status', updateState);
+  }
+}
+
+async function checkForUpdates() {
+  if (!app.isPackaged) {
+    publishUpdateState({ state: 'unsupported' });
+    return updateState;
+  }
+  try {
+    await autoUpdater.checkForUpdates();
+  } catch (error) {
+    publishUpdateState({
+      state: 'error',
+      message: error instanceof Error ? error.message : 'Không thể kiểm tra cập nhật.',
+    });
+  }
+  return updateState;
+}
+
+function configureAutoUpdater() {
+  autoUpdater.autoDownload = true;
+  autoUpdater.autoInstallOnAppQuit = true;
+  autoUpdater.allowPrerelease = false;
+
+  autoUpdater.on('checking-for-update', () => {
+    publishUpdateState({ state: 'checking' });
+  });
+  autoUpdater.on('update-available', (info) => {
+    publishUpdateState({ state: 'available', version: info.version });
+  });
+  autoUpdater.on('update-not-available', (info) => {
+    publishUpdateState({ state: 'up-to-date', version: info.version });
+  });
+  autoUpdater.on('download-progress', (progress) => {
+    publishUpdateState({
+      state: 'downloading',
+      percent: Math.round(progress.percent),
+    });
+  });
+  autoUpdater.on('update-downloaded', (info) => {
+    publishUpdateState({ state: 'downloaded', version: info.version });
+  });
+  autoUpdater.on('error', (error) => {
+    publishUpdateState({
+      state: 'error',
+      message: error instanceof Error ? error.message : 'Lỗi cập nhật ứng dụng.',
+    });
+  });
+
+  ipcMain.handle('app-updates:get-status', () => updateState);
+  ipcMain.handle('app-updates:check', () => checkForUpdates());
+  ipcMain.handle('app-updates:install', () => {
+    if (updateState.state !== 'downloaded') return false;
+    autoUpdater.quitAndInstall(false, true);
+    return true;
+  });
+}
 
 function startDistServer(distDir) {
   return new Promise((resolve, reject) => {
@@ -70,6 +138,10 @@ async function createMainWindow() {
       nodeIntegration: false,
     },
   });
+  mainWindow = win;
+  win.on('closed', () => {
+    if (mainWindow === win) mainWindow = null;
+  });
 
   win.webContents.setWindowOpenHandler(({ url }) => {
     if (url.startsWith('http://') || url.startsWith('https://')) {
@@ -94,7 +166,12 @@ async function createMainWindow() {
 }
 
 app.whenReady().then(async () => {
+  configureAutoUpdater();
   await createMainWindow();
+  if (app.isPackaged) {
+    setTimeout(() => void checkForUpdates(), 5000);
+    setInterval(() => void checkForUpdates(), 6 * 60 * 60 * 1000);
+  }
   app.on('activate', () => {
     if (BrowserWindow.getAllWindows().length === 0) {
       void createMainWindow();
