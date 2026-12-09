@@ -58,6 +58,7 @@ interface RuntimeTelegramConfig {
   pollingEnabled: boolean;
   commandsRegisteredToken: string;
   webhookUrl: string;
+  webhookSecret?: string;
   lastCommandAt: string;
   lastCommandSummary: string;
   lastPollingError: string;
@@ -415,6 +416,7 @@ export class ErpHub extends DurableObject<WorkerEnv> {
         pollingEnabled: true,
         commandsRegisteredToken: '',
         webhookUrl: '',
+        webhookSecret: '',
         lastCommandAt: '',
         lastCommandSummary: '',
         lastPollingError: '',
@@ -446,7 +448,14 @@ export class ErpHub extends DurableObject<WorkerEnv> {
 
   private async callTelegramApi<T = unknown>(
     token: string,
-    method: 'getMe' | 'sendMessage' | 'getUpdates' | 'setMyCommands' | 'setWebhook' | 'deleteWebhook',
+    method:
+      | 'getMe'
+      | 'getChat'
+      | 'sendMessage'
+      | 'getUpdates'
+      | 'setMyCommands'
+      | 'setWebhook'
+      | 'deleteWebhook',
     body?: Record<string, unknown>,
     httpTimeoutMs = 10_000
   ): Promise<{ ok: boolean; result?: T; description?: string }> {
@@ -1623,20 +1632,33 @@ export class ErpHub extends DurableObject<WorkerEnv> {
         });
       }
 
-      if (source === 'env' && !cfg.botUsername) {
-        const me = await this.callTelegramApi<{ username?: string; first_name?: string }>(
-          token,
-          'getMe'
-        );
-        if (me.ok && me.result) {
-          cfg.botUsername = me.result.username || '';
-          cfg.botName = me.result.first_name || '';
+      const me = await this.callTelegramApi<{ username?: string; first_name?: string }>(
+        token,
+        'getMe'
+      );
+      const botVerified = Boolean(me.ok && me.result);
+      if (botVerified && me.result) {
+        const botUsername = me.result.username || '';
+        const botName = me.result.first_name || '';
+        if (cfg.botUsername !== botUsername || cfg.botName !== botName) {
+          cfg.botUsername = botUsername;
+          cfg.botName = botName;
           this.saveTelegramConfig(cfg);
         }
       }
+      const chatCheck = botVerified && chatId
+        ? await this.callTelegramApi(token, 'getChat', { chat_id: chatId })
+        : null;
+      const connectionError = !botVerified
+        ? me.description || 'Không thể xác thực Bot Token với Telegram'
+        : !chatId
+          ? 'Thiếu Chat ID nhận tin nhắn'
+          : !chatCheck?.ok
+            ? chatCheck?.description || 'Bot không truy cập được Chat ID đã cấu hình'
+            : '';
 
       return jsonResponse({
-        connected: Boolean(token && chatId),
+        connected: Boolean(botVerified && chatCheck?.ok),
         hasToken: Boolean(token),
         source,
         chatId,
@@ -1653,6 +1675,7 @@ export class ErpHub extends DurableObject<WorkerEnv> {
         lastCommandAt: cfg.lastCommandAt,
         lastCommandSummary: cfg.lastCommandSummary,
         lastPollingError: cfg.lastPollingError,
+        connectionError,
       });
     }
 
@@ -1665,7 +1688,17 @@ export class ErpHub extends DurableObject<WorkerEnv> {
       const incomingToken = typeof body?.botToken === 'string' ? body.botToken.trim() : '';
       const incomingChatId = typeof body?.chatId === 'string' ? body.chatId.trim() : '';
 
-      const tokenToVerify = incomingToken || cfg.botToken || envToken;
+      if (envToken && incomingToken && incomingToken !== envToken) {
+        return jsonResponse(
+          {
+            ok: false,
+            error: 'Bot Token được quản lý bằng biến môi trường trên máy chủ',
+          },
+          400
+        );
+      }
+
+      const tokenToVerify = envToken || incomingToken || cfg.botToken;
       if (!tokenToVerify) {
         return jsonResponse(
           { ok: false, error: 'Vui lòng nhập Telegram Bot Token từ @BotFather' },
@@ -1699,6 +1732,22 @@ export class ErpHub extends DurableObject<WorkerEnv> {
         );
       }
 
+      const targetChatId = this.getEffectiveChatId(cfg, incomingChatId);
+      if (targetChatId) {
+        const chatCheck = await this.callTelegramApi(tokenToVerify, 'getChat', {
+          chat_id: targetChatId,
+        });
+        if (!chatCheck.ok) {
+          return jsonResponse(
+            {
+              ok: false,
+              error: chatCheck.description || 'Bot không truy cập được Chat ID đã cấu hình',
+            },
+            400
+          );
+        }
+      }
+
       if (incomingToken && incomingToken !== cfg.botToken) {
         cfg.botToken = incomingToken;
         cfg.recentChats = [];
@@ -1715,14 +1764,23 @@ export class ErpHub extends DurableObject<WorkerEnv> {
 
       // Register Webhook when running on public HTTPS URL
       if (url.protocol === 'https:' && !url.hostname.includes('localhost')) {
-        const webhookUrl = `${url.origin}/api/telegram/webhook`;
+        const storeId = (request.headers.get('x-store-id') || 'default').trim().toLowerCase();
+        const webhookUrl = new URL('/api/telegram/webhook', url.origin);
+        webhookUrl.searchParams.set('storeId', storeId);
+        const webhookSecret = cfg.webhookSecret || randomHex(32);
         const wh = await this.callTelegramApi(tokenToVerify, 'setWebhook', {
-          url: webhookUrl,
+          url: webhookUrl.toString(),
+          secret_token: webhookSecret,
           allowed_updates: ['message', 'channel_post', 'my_chat_member'],
         });
-        if (wh.ok) {
-          cfg.webhookUrl = webhookUrl;
+        if (!wh.ok) {
+          return jsonResponse(
+            { ok: false, error: wh.description || 'Không thể cấu hình Telegram webhook' },
+            502
+          );
         }
+        cfg.webhookUrl = webhookUrl.toString();
+        cfg.webhookSecret = webhookSecret;
       }
 
       this.saveTelegramConfig(cfg);
@@ -1734,7 +1792,7 @@ export class ErpHub extends DurableObject<WorkerEnv> {
         ok: true,
         connected: Boolean(effectiveChatId),
         hasToken: true,
-        source: incomingToken || cfg.botToken ? 'runtime' : 'env',
+        source: this.getEffectiveToken(cfg).source,
         chatId: effectiveChatId,
         botUsername: cfg.botUsername,
         botName: cfg.botName,
@@ -1808,6 +1866,7 @@ export class ErpHub extends DurableObject<WorkerEnv> {
         pollingEnabled: true,
         commandsRegisteredToken: '',
         webhookUrl: '',
+        webhookSecret: '',
         lastCommandAt: '',
         lastCommandSummary: '',
         lastPollingError: '',
@@ -1858,6 +1917,10 @@ export class ErpHub extends DurableObject<WorkerEnv> {
     // Telegram Webhook endpoint for serverless Cloudflare Workers
     if (method === 'POST' && pathname === '/api/telegram/webhook') {
       const cfg = this.getTelegramConfig();
+      const webhookSecret = request.headers.get('x-telegram-bot-api-secret-token');
+      if (cfg.webhookSecret && webhookSecret !== cfg.webhookSecret) {
+        return jsonResponse({ ok: false, error: 'Webhook không hợp lệ' }, 401);
+      }
       const { token } = this.getEffectiveToken(cfg);
       const item = await readJsonBody<TelegramUpdateItem>(request);
       if (item && token && cfg.pollingEnabled) {

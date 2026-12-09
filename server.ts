@@ -122,7 +122,7 @@ function maskToken(token: string): string {
 
 async function callTelegramApi<T = unknown>(
   token: string,
-  method: 'getMe' | 'sendMessage' | 'getUpdates' | 'setMyCommands',
+  method: 'getMe' | 'getChat' | 'sendMessage' | 'getUpdates' | 'setMyCommands',
   body?: Record<string, unknown>,
   httpTimeoutMs = 10000
 ): Promise<{ ok: boolean; result?: T; description?: string }> {
@@ -532,19 +532,28 @@ async function startServer() {
       return;
     }
 
-    if (source === 'env' && !runtimeTelegram.botUsername) {
-      const me = await callTelegramApi<{ username?: string; first_name?: string }>(
-        token,
-        'getMe'
-      );
-      if (me.ok && me.result) {
-        runtimeTelegram.botUsername = me.result.username || '';
-        runtimeTelegram.botName = me.result.first_name || '';
-      }
+    const me = await callTelegramApi<{ username?: string; first_name?: string }>(
+      token,
+      'getMe'
+    );
+    const botVerified = Boolean(me.ok && me.result);
+    if (botVerified && me.result) {
+      runtimeTelegram.botUsername = me.result.username || '';
+      runtimeTelegram.botName = me.result.first_name || '';
     }
+    const chatCheck = botVerified && chatId
+      ? await callTelegramApi(token, 'getChat', { chat_id: chatId })
+      : null;
+    const connectionError = !botVerified
+      ? me.description || 'Không thể xác thực Bot Token với Telegram'
+      : !chatId
+        ? 'Thiếu Chat ID nhận tin nhắn'
+        : !chatCheck?.ok
+          ? chatCheck?.description || 'Bot không truy cập được Chat ID đã cấu hình'
+          : '';
 
     res.json({
-      connected: Boolean(token && chatId),
+      connected: Boolean(botVerified && chatCheck?.ok),
       hasToken: Boolean(token),
       source,
       chatId,
@@ -561,6 +570,7 @@ async function startServer() {
       lastCommandAt: runtimeTelegram.lastCommandAt,
       lastCommandSummary: runtimeTelegram.lastCommandSummary,
       lastPollingError: runtimeTelegram.lastPollingError,
+      connectionError,
     });
   });
 
@@ -572,7 +582,15 @@ async function startServer() {
     const incomingToken = typeof body?.botToken === 'string' ? body.botToken.trim() : '';
     const incomingChatId = typeof body?.chatId === 'string' ? body.chatId.trim() : '';
 
-    const tokenToVerify = incomingToken || runtimeTelegram.botToken || envToken;
+    if (envToken && incomingToken && incomingToken !== envToken) {
+      res.status(400).json({
+        ok: false,
+        error: 'Bot Token được quản lý bằng biến môi trường trên máy chủ',
+      });
+      return;
+    }
+
+    const tokenToVerify = envToken || incomingToken || runtimeTelegram.botToken;
     if (!tokenToVerify) {
       res.status(400).json({ ok: false, error: 'Vui lòng nhập Telegram Bot Token từ @BotFather' });
       return;
@@ -606,6 +624,20 @@ async function startServer() {
       return;
     }
 
+    const targetChatId = getEffectiveChatId(incomingChatId);
+    if (targetChatId) {
+      const chatCheck = await callTelegramApi(tokenToVerify, 'getChat', {
+        chat_id: targetChatId,
+      });
+      if (!chatCheck.ok) {
+        res.status(400).json({
+          ok: false,
+          error: chatCheck.description || 'Bot không truy cập được Chat ID đã cấu hình',
+        });
+        return;
+      }
+    }
+
     const tokenChanged = incomingToken && incomingToken !== runtimeTelegram.botToken;
     if (incomingToken) {
       runtimeTelegram.botToken = incomingToken;
@@ -633,7 +665,7 @@ async function startServer() {
       ok: true,
       connected: Boolean(effectiveChatId),
       hasToken: true,
-      source: incomingToken || runtimeTelegram.botToken ? 'runtime' : 'env',
+      source: getEffectiveToken().source,
       chatId: effectiveChatId,
       botUsername: runtimeTelegram.botUsername,
       botName: runtimeTelegram.botName,

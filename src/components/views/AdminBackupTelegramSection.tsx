@@ -57,6 +57,7 @@ interface TelegramServerStatus {
   commandsCount?: number;
   hasSyncedSnapshot?: boolean;
   lastCommandSummary?: string;
+  connectionError?: string;
 }
 
 interface DetectedChat {
@@ -494,10 +495,15 @@ export const AdminBackupTelegramSection: React.FC = () => {
             {tgStatus.connected
               ? `Đã kết nối @${tgStatus.botUsername || 'Bot'}`
               : tgStatus.hasToken
-              ? 'Đã có Token · Thiếu Chat ID'
+              ? tgStatus.connectionError
+                ? 'Chưa xác minh được kết nối'
+                : 'Đã có Token · Thiếu Chat ID'
               : 'Chưa gắn Bot Token'}
           </span>
         </div>
+        {tgStatus.connectionError && (
+          <p className="text-[11px] text-rose-400">{tgStatus.connectionError}</p>
+        )}
 
         <div className="grid grid-cols-1 md:grid-cols-2 gap-3.5">
           <div>

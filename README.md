@@ -45,6 +45,8 @@ Trong **Settings -> Variables and Secrets** của Worker trên Cloudflare Dashbo
 
 > **Đăng nhập lần đầu:** Tài khoản mặc định là `admin` / `admin123` (nên đổi mật khẩu ngay sau khi đăng nhập).
 
+Trong trang cấu hình Telegram, trạng thái kết nối xác minh token bằng `getMe` và quyền truy cập Chat ID bằng `getChat`. Sau khi triển khai, lưu lại cấu hình Telegram một lần để cập nhật webhook theo ID cửa hàng; nhắn `/start` để bot trả Chat ID. Dùng nút **Gửi tin Test** để xác nhận bot thực sự gửi được tin nhắn. Không gửi Bot Token qua chat; ưu tiên lưu token dưới dạng secret của Worker.
+
 ## Chạy thử trên máy cá nhân (Local)
 
 ```bash

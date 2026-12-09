@@ -1402,7 +1402,14 @@ export function handleTelegramCommandText(
   }
 
   if (cmd === '/start') {
-    return buildTelegramCommandHelp(storeName, normalizedIncoming, isAuthorized);
+    return [
+      `👋 Bot Telegram ${storeName} đã sẵn sàng.`,
+      `🆔 Chat ID của bạn: ${normalizedIncoming}`,
+      isAuthorized
+        ? `✅ Chat ID đã được xác thực quản trị cho ${storeName}.`
+        : '👉 Sao chép Chat ID này vào cấu hình Telegram trong ứng dụng 2KCom.',
+      'Gõ /help để xem danh sách lệnh.',
+    ].join('\n');
   }
 
   if (!isAuthorized) {
