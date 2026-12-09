@@ -47,6 +47,10 @@ Trong **Settings -> Variables and Secrets** của Worker trên Cloudflare Dashbo
 
 Trong trang cấu hình Telegram, trạng thái kết nối xác minh token bằng `getMe` và quyền truy cập Chat ID bằng `getChat`. Sau khi triển khai, lưu lại cấu hình Telegram một lần để cập nhật webhook theo ID cửa hàng; nhắn `/start` để bot trả Chat ID. Dùng nút **Gửi tin Test** để xác nhận bot thực sự gửi được tin nhắn. Không gửi Bot Token qua chat; ưu tiên lưu token dưới dạng secret của Worker.
 
+## Ứng dụng Windows
+
+Tải file `2KCom ERP Setup` từ mục Releases trên GitHub và chạy trình cài đặt. Bản cài đặt tự mở ứng dụng Cloudflare Worker tại `https://2kcom-erp.hunglaptop-2kcom.workers.dev`; dữ liệu và API dùng chung với ứng dụng web. Khi chạy Electron trong môi trường phát triển, ứng dụng tiếp tục dùng bản frontend `dist` local. Có thể ghi đè URL bằng tham số `--url=https://...` hoặc biến môi trường `ELECTRON_START_URL`.
+
 ## Chạy thử trên máy cá nhân (Local)
 
 ```bash

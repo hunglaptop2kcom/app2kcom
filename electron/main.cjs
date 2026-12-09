@@ -3,6 +3,8 @@ const http = require('node:http');
 const fs = require('node:fs');
 const path = require('node:path');
 
+const DEFAULT_CLOUDFLARE_URL = 'https://2kcom-erp.hunglaptop-2kcom.workers.dev';
+
 const MIME_TYPES = {
   '.html': 'text/html; charset=utf-8',
   '.js': 'application/javascript; charset=utf-8',
@@ -77,7 +79,10 @@ async function createMainWindow() {
   });
 
   const urlArg = process.argv.find((a) => a.startsWith('--url='));
-  const remoteUrl = (urlArg ? urlArg.slice(6) : process.env.ELECTRON_START_URL || '').trim();
+  const defaultUrl = app.isPackaged ? DEFAULT_CLOUDFLARE_URL : '';
+  const remoteUrl = (
+    urlArg ? urlArg.slice(6) : process.env.ELECTRON_START_URL || defaultUrl
+  ).trim();
 
   if (remoteUrl) {
     await win.loadURL(remoteUrl);
