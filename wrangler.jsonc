@@ -3,6 +3,7 @@
   "name": "2kcom-erp",
   "main": "worker/index.ts",
   "workers_dev": true,
+  "previews": {},
   "compatibility_date": "2026-12-08",
   "observability": {
     "enabled": true,
