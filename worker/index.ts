@@ -7,7 +7,7 @@ export default {
     const url = new URL(request.url);
     if (url.pathname.startsWith('/api/') || url.pathname === '/ws/sync') {
       const rawStoreId =
-        url.pathname === '/ws/sync'
+        url.pathname === '/ws/sync' || url.pathname === '/api/telegram/webhook'
           ? url.searchParams.get('storeId')
           : request.headers.get('x-store-id');
       const storeId = (rawStoreId || 'default').trim().toLowerCase();

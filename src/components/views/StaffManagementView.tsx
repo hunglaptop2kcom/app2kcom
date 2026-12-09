@@ -93,6 +93,10 @@ interface TelegramServerStatus {
   lastCommandAt?: string;
   lastCommandSummary?: string;
   lastPollingError?: string;
+  connectionError?: string;
+  webhookError?: string;
+  webhookPendingUpdates?: number;
+  lastWebhookUpdateAt?: string;
 }
 
 interface DetectedChat {
@@ -511,6 +515,7 @@ export const StaffManagementView: React.FC<StaffManagementViewProps> = ({
       }
       setTgStatus(data);
       setTgTokenInput('');
+      await refreshTelegramStatus();
       if (tgChatIdInput.trim() || data.chatId) {
         updateSettings({
           telegramChatId: (tgChatIdInput.trim() || data.chatId).trim(),
@@ -1923,10 +1928,32 @@ export const StaffManagementView: React.FC<StaffManagementViewProps> = ({
                   {tgStatus.connected
                     ? `Đã kết nối @${tgStatus.botUsername || 'Bot'}`
                     : tgStatus.hasToken
-                    ? 'Thiếu Chat ID'
+                    ? tgStatus.connectionError
+                      ? 'Chưa xác minh được kết nối'
+                      : 'Thiếu Chat ID'
                     : 'Chưa kết nối Bot'}
                 </span>
               </div>
+              {tgStatus.connectionError && (
+                <p className="text-[11px] text-rose-400">{tgStatus.connectionError}</p>
+              )}
+              {tgStatus.webhookError && (
+                <p className="text-[11px] text-rose-400">Webhook: {tgStatus.webhookError}</p>
+              )}
+              {tgStatus.lastPollingError && (
+                <p className="text-[11px] text-rose-400">
+                  Lỗi phản hồi bot: {tgStatus.lastPollingError}
+                </p>
+              )}
+              {tgStatus.hasToken && (
+                <p className="text-[11px] text-slate-400">
+                  Webhook nhận update gần nhất:{' '}
+                  {tgStatus.lastWebhookUpdateAt
+                    ? new Date(tgStatus.lastWebhookUpdateAt).toLocaleString()
+                    : 'chưa nhận được'}
+                  {' · '}Đang chờ: {tgStatus.webhookPendingUpdates ?? 0}
+                </p>
+              )}
 
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                 <div>

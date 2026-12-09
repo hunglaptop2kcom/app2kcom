@@ -13,7 +13,7 @@
     "cf-typegen": "wrangler types",
     "electron:dev": "vite build && electron .",
     "electron:pack": "vite build && electron-builder --dir",
-    "electron:build": "vite build && electron-builder --win",
+    "electron:build": "vite build && electron-builder --win --publish never",
     "preview": "vite preview",
     "clean": "node -e \"const fs=require('fs'); ['dist','server.js','.wrangler'].forEach(p=>fs.rmSync(p,{recursive:true,force:true}))\"",
     "lint": "tsc --noEmit"
@@ -64,12 +64,17 @@
       "electron/**/*",
       "package.json"
     ],
+    "publish": {
+      "provider": "github",
+      "owner": "hunglaptop2kcom",
+      "repo": "app2kcom"
+    },
     "win": {
-      "target": [
-        "nsis",
-        "portable"
-      ],
+      "target": "nsis",
       "icon": "public/pwa-512x512.png"
     }
+  },
+  "allowScripts": {
+    "electron@35.7.5": true
   }
 }
