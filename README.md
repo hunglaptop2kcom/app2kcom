@@ -53,7 +53,7 @@ Tải file `2KCom ERP Setup` từ mục Releases trên GitHub và chạy trình 
 
 ## Cập nhật Web và ứng dụng Windows
 
-- **Web/PWA:** sau khi phiên bản mới được triển khai lên Cloudflare, Service Worker sẽ tải bản mới và thông báo để áp dụng. Ứng dụng cũng kiểm tra GitHub Releases định kỳ và hiển thị liên kết khi có phiên bản mới.
+- **Web/PWA:** sau khi phiên bản mới được triển khai lên Cloudflare, Service Worker kiểm tra mỗi giờ, tự tải và áp dụng bản mới. Ứng dụng cũng kiểm tra GitHub Releases định kỳ và hiển thị liên kết khi có phiên bản mới.
 - **Electron/Windows:** ứng dụng kiểm tra GitHub Releases khi khởi động và mỗi 6 giờ, tự tải bản mới ở nền, rồi hiện nút **Khởi động lại & cài đặt**. Không tự thoát khi nhân viên đang làm việc; bản đã tải sẽ tự cài khi thoát ứng dụng.
 - Khi phát hành bản Windows, tăng `version` trong `package.json` và tạo GitHub Release với tag trùng phiên bản (ví dụ `v1.1.0`). Workflow `Build Electron release assets` kiểm tra tag, chạy kiểm tra TypeScript, đóng gói Windows và tải lên installer, `latest.yml` cùng `.blockmap` để electron-updater dùng.
 - Release `v1.0.0` hiện tại chỉ có installer, chưa có metadata cập nhật tự động. Người đang dùng bản này cần cài thủ công một lần bản đầu tiên có updater; các bản tiếp theo sẽ cập nhật tự động.
