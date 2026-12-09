@@ -1,7 +1,7 @@
 {
   "name": "2kcom-erp-webapp",
   "private": true,
-  "version": "1.0.0",
+  "version": "1.1.0",
   "type": "module",
   "main": "electron/main.cjs",
   "scripts": {
@@ -71,6 +71,7 @@
       "repo": "app2kcom"
     },
     "win": {
+      "artifactName": "2KCom-ERP-Setup-${version}.${ext}",
       "target": "nsis",
       "icon": "public/pwa-512x512.png"
     }

@@ -1214,27 +1214,6 @@ export const ErpProvider: React.FC<{ children: React.ReactNode }> = ({ children 
       const text = buildRealtimeTelegramReport(nextState, headline, extraDetailLines);
       const targetChatId = (nextState.settings.telegramChatId || '').trim();
 
-      useEffect(() => {
-        const newLogs = state.logs.filter((log) => !seenActivityLogIdsRef.current.has(log.id));
-        newLogs.forEach((log) => seenActivityLogIdsRef.current.add(log.id));
-
-        for (const log of newLogs) {
-          if (explicitlyReportedLogIdsRef.current.delete(log.id)) continue;
-          if (state.settings.telegramRealtimeEnabled === false) continue;
-          triggerRealtimeTelegramPush(state, `${log.module}: ${log.action}`, [
-            `Thực hiện: ${log.actor}`,
-            log.detail,
-          ]);
-        }
-
-        const currentIds = new Set(state.logs.map((log) => log.id));
-        for (const id of seenActivityLogIdsRef.current) {
-          if (!currentIds.has(id)) seenActivityLogIdsRef.current.delete(id);
-        }
-        for (const id of explicitlyReportedLogIdsRef.current) {
-          if (!currentIds.has(id)) explicitlyReportedLogIdsRef.current.delete(id);
-        }
-      }, [state, triggerRealtimeTelegramPush]);
       void (async () => {
         let delivered = false;
         let errMsg: string | undefined;
@@ -1274,6 +1253,28 @@ export const ErpProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     },
     []
   );
+
+  useEffect(() => {
+    const newLogs = state.logs.filter((log) => !seenActivityLogIdsRef.current.has(log.id));
+    newLogs.forEach((log) => seenActivityLogIdsRef.current.add(log.id));
+
+    for (const log of newLogs) {
+      if (explicitlyReportedLogIdsRef.current.delete(log.id)) continue;
+      if (state.settings.telegramRealtimeEnabled === false) continue;
+      triggerRealtimeTelegramPush(state, `${log.module}: ${log.action}`, [
+        `Thực hiện: ${log.actor}`,
+        log.detail,
+      ]);
+    }
+
+    const currentIds = new Set(state.logs.map((log) => log.id));
+    for (const id of seenActivityLogIdsRef.current) {
+      if (!currentIds.has(id)) seenActivityLogIdsRef.current.delete(id);
+    }
+    for (const id of explicitlyReportedLogIdsRef.current) {
+      if (!currentIds.has(id)) explicitlyReportedLogIdsRef.current.delete(id);
+    }
+  }, [state, triggerRealtimeTelegramPush]);
 
   // --- Repairs ---
   const createRepairTicket = useCallback(
