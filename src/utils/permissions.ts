@@ -192,6 +192,7 @@ export const NAV_TAB_REQUIRED_PERMISSION: Record<NavTab, AppPermission> = {
   pos: 'tab:sales-pos',
   'parts-inventory': 'tab:inventory',
   'device-sales': 'tab:sales-pos',
+  quotes: 'tab:sales-pos',
   customers: 'tab:customers',
   'loyal-technicians': 'tab:customers',
   'quick-repair': 'tab:repairs',

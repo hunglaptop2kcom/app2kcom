@@ -127,8 +127,11 @@ export const OrderDeliveryQrModal: React.FC<OrderDeliveryQrModalProps> = ({
             <div className="flex-1 min-w-0 space-y-2 w-full">
               <div className="flex items-center justify-between border-b border-slate-200 pb-2">
                 <div>
-                  <div className="text-[11px] font-semibold text-slate-500">
-                    {state.settings.storeName} · {state.settings.phone}
+                  <div className="flex items-center gap-2">
+                    <img src="/icon.svg" alt="Logo 2KCom ERP" className="h-6 w-6" />
+                    <div className="text-[11px] font-semibold text-slate-500">
+                      {state.settings.storeName} · {state.settings.phone}
+                    </div>
                   </div>
                   <div className="font-mono text-base font-bold text-slate-900">
                     {order.code}

@@ -38,6 +38,7 @@ const TAB_TITLES: Record<NavTab, string> = {
   pos: 'Bán Phụ Kiện (POS)',
   'parts-inventory': 'Kho Phụ kiện & Linh kiện',
   'device-sales': 'Bán máy & Xuất kho',
+  quotes: 'Báo giá khách hàng',
   customers: 'Khách hàng',
   'loyal-technicians': 'Khách thân thiết & Thợ',
   'quick-repair': 'Sửa chữa nhanh',

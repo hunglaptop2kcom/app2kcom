@@ -32,6 +32,8 @@ import { StaffManagementView } from './components/views/StaffManagementView';
 import { MultiDeviceSyncView } from './components/views/MultiDeviceSyncView';
 import { GoogleWorkspaceHubView } from './components/views/GoogleWorkspaceHubView';
 import { QrGeneratorCenterView } from './components/views/QrGeneratorCenterView';
+import { SalesQuotesView } from './components/views/SalesQuotesView';
+import { SalesQuoteQrPortalView } from './components/views/SalesQuoteQrPortalView';
 import { ErrorBoundary } from './components/common/ErrorBoundary';
 import { formatVnd } from './utils/format';
 import { RepairTicket } from './types/erp';
@@ -39,11 +41,13 @@ import {
   decodeInventoryQrSnapshot,
   decodeOrderQrSnapshot,
   decodeQrSnapshot,
+  decodeSalesQuoteQrSnapshot,
   deviceToInventorySnapshot,
   orderToQrSnapshot,
   partToInventorySnapshot,
   QrInventorySnapshot,
   QrOrderDeliverySnapshot,
+  QrSalesQuoteSnapshot,
   QrTicketSnapshot,
   ticketToSnapshot,
 } from './utils/qrPayload';
@@ -174,6 +178,11 @@ const AppShell: React.FC = () => {
       };
     }
     return null;
+  });
+  const [qrQuoteSnapshot] = useState<QrSalesQuoteSnapshot | null>(() => {
+    if (typeof window === 'undefined') return null;
+    const params = new URLSearchParams(window.location.search);
+    return params.get('bao-gia') ? decodeSalesQuoteQrSnapshot(params.get('d')) : null;
   });
 
   const resolvedQrSnapshot = useMemo(() => {
@@ -371,6 +380,8 @@ const AppShell: React.FC = () => {
         );
       case 'customers':
         return <CustomersView />;
+      case 'quotes':
+        return <SalesQuotesView />;
       case 'loyal-technicians':
         return <LoyalTechniciansView onNavigate={setActiveTab} />;
       case 'quick-repair':
@@ -440,6 +451,15 @@ const AppShell: React.FC = () => {
         );
     }
   };
+
+  if (qrQuoteSnapshot) {
+    return (
+      <>
+        <SalesQuoteQrPortalView snapshot={qrQuoteSnapshot} />
+        <ToastContainer />
+      </>
+    );
+  }
 
   if (resolvedQrSnapshot || resolvedOrderSnapshot || resolvedInventorySnapshot) {
     return (

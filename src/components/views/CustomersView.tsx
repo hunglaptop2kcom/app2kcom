@@ -13,7 +13,11 @@ import {
 import { Customer, CustomerTier } from '../../types/erp';
 import { useErpStore } from '../../store/useErpStore';
 import { downloadCsv, formatDateTime, formatVnd } from '../../utils/format';
+import { useAuthStore } from '../../store/useAuthStore';
+import { hasPermission } from '../../utils/permissions';
+import { isSafeHttpUrl, sanitizeMapUrl } from '../../utils/urlSafety';
 import { Modal } from '../common/Modal';
+import { DeviceImageGallery } from '../common/DeviceImageGallery';
 
 const TIER_LABELS: Record<CustomerTier, { label: string; tone: string }> = {
   potential: { label: 'Tiềm năng / Cố vấn', tone: 'text-indigo-400 border-indigo-500/40 bg-indigo-500/15' },
@@ -27,6 +31,8 @@ const TIER_LABELS: Record<CustomerTier, { label: string; tone: string }> = {
 
 export const CustomersView: React.FC = () => {
   const { state, addCustomer, updateCustomer, recordCustomerPayment, notify } = useErpStore();
+  const { currentUser } = useAuthStore();
+  const canEditCustomerLocations = hasPermission(currentUser, 'tab:admin');
 
   const [period, setPeriod] = useState<'all' | 'today' | 'week' | 'month' | 'year'>('all');
   const [viewMode, setViewMode] = useState<'customers' | 'orders'>('customers');
@@ -36,6 +42,15 @@ export const CustomersView: React.FC = () => {
   const [showAdd, setShowAdd] = useState(false);
   const [selectedCustomer, setSelectedCustomer] = useState<Customer | null>(null);
   const [debtPayInput, setDebtPayInput] = useState(0);
+  const [customerAddressDraft, setCustomerAddressDraft] = useState('');
+  const [customerMapDraft, setCustomerMapDraft] = useState('');
+
+  const openCustomerProfile = (customer: Customer) => {
+    setSelectedCustomer(customer);
+    setDebtPayInput(Math.max(0, customer.totalSpent - customer.totalPaid));
+    setCustomerAddressDraft(customer.address);
+    setCustomerMapDraft(customer.mapUrl || '');
+  };
 
   // Add customer form
   const [fName, setFName] = useState('');
@@ -65,7 +80,7 @@ export const CustomersView: React.FC = () => {
       if (tierFilter === 'DEBT' && c.totalSpent - c.totalPaid <= 0) return false;
       if (tierFilter !== 'ALL' && tierFilter !== 'DEBT' && c.tier !== tierFilter) return false;
       if (q) {
-        const hay = `${c.name} ${c.phone} ${c.address} ${c.note}`.toLowerCase();
+        const hay = `${c.name} ${c.phone} ${c.address} ${c.mapUrl || ''} ${c.note}`.toLowerCase();
         if (!hay.includes(q)) return false;
       }
       return true;
@@ -92,11 +107,12 @@ export const CustomersView: React.FC = () => {
   const handleExport = () => {
     downloadCsv(
       'danh-sach-khach-hang-2kcom.csv',
-      ['Tên khách hàng', 'SĐT', 'Địa chỉ', 'Phân loại', 'Tổng mua', 'Đã trả', 'Còn nợ'],
+      ['Tên khách hàng', 'SĐT', 'Địa chỉ', 'Google Maps', 'Phân loại', 'Tổng mua', 'Đã trả', 'Còn nợ'],
       filteredCustomers.map((c) => [
         c.name,
         c.phone,
         c.address,
+        c.mapUrl || '',
         TIER_LABELS[c.tier].label,
         c.totalSpent,
         c.totalPaid,
@@ -370,8 +386,7 @@ export const CustomersView: React.FC = () => {
                           <button
                             type="button"
                             onClick={() => {
-                              setSelectedCustomer(c);
-                              setDebtPayInput(debt);
+                              openCustomerProfile(c);
                             }}
                             className="inline-flex items-center gap-1 rounded-lg bg-amber-500 px-3 py-1.5 text-[11px] font-semibold text-slate-950 hover:bg-amber-400"
                           >
@@ -381,8 +396,7 @@ export const CustomersView: React.FC = () => {
                           <button
                             type="button"
                             onClick={() => {
-                              setSelectedCustomer(c);
-                              setDebtPayInput(debt);
+                              openCustomerProfile(c);
                             }}
                             className="rounded-lg border border-slate-200 dark:border-slate-700 p-1.5 text-slate-400 hover:text-white"
                             aria-label="Tuỳ chỉnh khách hàng"
@@ -580,24 +594,123 @@ export const CustomersView: React.FC = () => {
               </div>
             </div>
 
+            <div className="rounded-lg border border-slate-200 dark:border-slate-800 p-3 space-y-2.5">
+              <div className="font-semibold text-slate-700 dark:text-slate-200">
+                Địa chỉ &amp; vị trí Google Maps
+              </div>
+              {canEditCustomerLocations ? (
+                <>
+                  <input
+                    type="text"
+                    value={customerAddressDraft}
+                    onChange={(e) => setCustomerAddressDraft(e.target.value)}
+                    placeholder="Địa chỉ khách hàng"
+                    className="w-full rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 px-3 py-2"
+                  />
+                  <input
+                    type="url"
+                    value={customerMapDraft}
+                    onChange={(e) => setCustomerMapDraft(e.target.value)}
+                    placeholder="https://maps.app.goo.gl/..."
+                    className="w-full rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 px-3 py-2"
+                  />
+                  <div className="flex justify-end">
+                    <button
+                      type="button"
+                      onClick={() => {
+                        const mapUrl = customerMapDraft.trim()
+                          ? sanitizeMapUrl(customerMapDraft)
+                          : '';
+                        if (customerMapDraft.trim() && !mapUrl) {
+                          notify('Link Google Maps không hợp lệ', 'error');
+                          return;
+                        }
+                        updateCustomer(liveSelected.id, {
+                          address: customerAddressDraft.trim(),
+                          mapUrl,
+                        });
+                      }}
+                      className="rounded-lg bg-amber-500 px-3 py-2 font-semibold text-slate-950 hover:bg-amber-400"
+                    >
+                      Lưu vị trí khách
+                    </button>
+                  </div>
+                </>
+              ) : (
+                <div className="space-y-1">
+                  <div>{liveSelected.address || 'Chưa có địa chỉ'}</div>
+                  {isSafeHttpUrl(liveSelected.mapUrl) ? (
+                    <a
+                      href={liveSelected.mapUrl}
+                      target="_blank"
+                      rel="noreferrer"
+                      className="inline-flex text-sky-400 hover:underline"
+                    >
+                      Mở vị trí trên Google Maps
+                    </a>
+                  ) : (
+                    <span className="text-slate-500">Chưa có link Google Maps</span>
+                  )}
+                </div>
+              )}
+            </div>
+
             <div className="space-y-2">
               <div className="font-semibold text-slate-700 dark:text-slate-200">
-                Lịch sử phiếu sửa chữa &amp; đơn hàng
+                Lịch sử phiếu sửa chữa, kèo dịch vụ &amp; đơn hàng
               </div>
               {state.repairs
                 .filter((r) => r.customerId === liveSelected.id || r.customerPhone === liveSelected.phone)
                 .map((r) => (
                   <div
                     key={r.id}
-                    className="flex justify-between items-center rounded-lg border border-slate-200 dark:border-slate-800 p-2.5"
+                    className="rounded-lg border border-slate-200 dark:border-slate-800 p-2.5"
                   >
-                    <div>
-                      <span className="font-mono font-bold text-amber-400">{r.code}</span> ·{' '}
-                      {r.deviceName} — {r.issue}
+                    <div className="flex flex-wrap items-center justify-between gap-2">
+                      <div>
+                        <span className="font-mono font-bold text-amber-400">{r.code}</span> ·{' '}
+                        {r.deviceName} — {r.issue}
+                      </div>
+                      <span className="font-mono text-emerald-400">{formatVnd(r.quotedPrice)}</span>
                     </div>
-                    <span className="font-mono text-emerald-400">{formatVnd(r.quotedPrice)}</span>
+                    {r.deviceImages && r.deviceImages.length > 0 && (
+                      <DeviceImageGallery images={r.deviceImages} altPrefix={`Ảnh ${r.deviceName}`} />
+                    )}
                   </div>
                 ))}
+              {state.chatMessages
+                .filter(
+                  (message) =>
+                    message.job?.status === 'completed' &&
+                    (message.job.customerId === liveSelected.id ||
+                      message.job.customerPhone === liveSelected.phone)
+                )
+                .map((message) => {
+                  const job = message.job!;
+                  return (
+                    <div
+                      key={message.id}
+                      className="rounded-lg border border-slate-200 dark:border-slate-800 p-2.5"
+                    >
+                      <div className="flex flex-wrap items-center justify-between gap-2">
+                        <div>
+                          <span className="font-mono font-bold text-sky-400">{job.code}</span> ·{' '}
+                          {job.deviceName} — {job.issue}
+                          <div className="mt-0.5 text-[10px] text-slate-500">
+                            Hoàn thành {job.completedAt ? formatDateTime(job.completedAt) : ''}
+                          </div>
+                        </div>
+                        <span className="font-mono text-emerald-400">{formatVnd(job.rewardAmount)}</span>
+                      </div>
+                      {job.deviceImages && job.deviceImages.length > 0 && (
+                        <DeviceImageGallery
+                          images={job.deviceImages}
+                          altPrefix={`Ảnh ${job.deviceName}`}
+                        />
+                      )}
+                    </div>
+                  );
+                })}
               {state.orders
                 .filter((o) => o.customerId === liveSelected.id)
                 .map((o) => (

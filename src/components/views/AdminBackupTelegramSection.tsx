@@ -5,6 +5,7 @@ import {
   CalendarClock,
   CheckCircle2,
   Cloud,
+  Copy,
   Database,
   Download,
   ExternalLink,
@@ -40,6 +41,7 @@ import {
   buildFullCompanyTelegramReport,
 } from '../../utils/companyTelegramReports';
 import { authFetch } from '../../utils/authSession';
+import { GOOGLE_DRIVE_APPS_SCRIPT_TEMPLATE } from '../../utils/googleAppsScriptTemplate';
 import { useAuthStore } from '../../store/useAuthStore';
 import { hasPermission } from '../../utils/permissions';
 import { Modal } from '../common/Modal';
@@ -105,6 +107,11 @@ export const AdminBackupTelegramSection: React.FC = () => {
   } = useErpStore();
   const { currentUser } = useAuthStore();
   const canDeleteOrRestore = hasPermission(currentUser, 'action:delete_records');
+  const canConfigureDrive = hasPermission(currentUser, 'tab:admin');
+  const appsScriptDriveConfigured = Boolean(
+    state.settings.googleDriveAppsScriptUrl?.trim() &&
+      state.settings.googleDriveAppsScriptApiKey?.trim()
+  );
 
   const backupInputRef = useRef<HTMLInputElement | null>(null);
 
@@ -145,6 +152,13 @@ export const AdminBackupTelegramSection: React.FC = () => {
   const [driveToken, setDriveToken] = useState<string | null>(() => getDriveAccessToken());
   const [driveFiles, setDriveFiles] = useState<DriveBackupFile[]>([]);
   const [driveBusy, setDriveBusy] = useState(false);
+  const [appsScriptUrlInput, setAppsScriptUrlInput] = useState(
+    state.settings.googleDriveAppsScriptUrl || ''
+  );
+  const [appsScriptKeyInput, setAppsScriptKeyInput] = useState(
+    state.settings.googleDriveAppsScriptApiKey || ''
+  );
+  const [appsScriptFolderIdInput, setAppsScriptFolderIdInput] = useState('');
 
   // Explicit Confirmation Modal for destructive / overwrite actions
   const [confirmAction, setConfirmAction] = useState<ConfirmAction | null>(null);
@@ -347,6 +361,50 @@ export const AdminBackupTelegramSection: React.FC = () => {
       backupIntervalHours: Math.max(1, Number(schedHours) || 6),
       backupDestination: schedDest,
     });
+  };
+
+  const handleSaveAppsScriptConfig = (e: React.FormEvent) => {
+    e.preventDefault();
+    const url = appsScriptUrlInput.trim();
+    const apiKey = appsScriptKeyInput.trim();
+    if (Boolean(url) !== Boolean(apiKey)) {
+      notify('Cần nhập cả URL Web App và mã API, hoặc xoá cả hai để ngắt kết nối.', 'error');
+      return;
+    }
+    if (
+      url &&
+      !/^https:\/\/script\.google\.com\/macros\/s\/[^/]+\/exec(?:\?.*)?$/.test(url)
+    ) {
+      notify('URL phải là Google Apps Script Web App và kết thúc bằng /exec.', 'error');
+      return;
+    }
+    if (apiKey && apiKey.length < 32) {
+      notify('Mã API cần ít nhất 32 ký tự. Hãy tạo mã mới bằng nút bên cạnh.', 'error');
+      return;
+    }
+    updateSettings({
+      googleDriveAppsScriptUrl: url || undefined,
+      googleDriveAppsScriptApiKey: apiKey || undefined,
+    });
+    notify(url ? 'Đã lưu kết nối Google Drive qua Apps Script.' : 'Đã ngắt kết nối Apps Script.');
+  };
+
+  const handleGenerateAppsScriptKey = () => {
+    const bytes = new Uint8Array(32);
+    window.crypto.getRandomValues(bytes);
+    setAppsScriptKeyInput(Array.from(bytes, (byte) => byte.toString(16).padStart(2, '0')).join(''));
+  };
+
+  const handleCopyAppsScript = async () => {
+    const source = GOOGLE_DRIVE_APPS_SCRIPT_TEMPLATE
+      .replace('REPLACE_WITH_A_LONG_RANDOM_SECRET', appsScriptKeyInput.trim() || 'REPLACE_WITH_A_LONG_RANDOM_SECRET')
+      .replace('REPLACE_WITH_YOUR_DRIVE_FOLDER_ID', appsScriptFolderIdInput.trim() || 'REPLACE_WITH_YOUR_DRIVE_FOLDER_ID');
+    try {
+      await navigator.clipboard.writeText(source);
+      notify('Đã sao chép mã Google Apps Script.');
+    } catch {
+      notify('Không thể sao chép mã. Hãy chọn và sao chép nội dung trong ô mã.', 'error');
+    }
   };
 
   const handleRunServerBackup = async () => {
@@ -712,6 +770,123 @@ export const AdminBackupTelegramSection: React.FC = () => {
         </div>
       </form>
 
+      {/* Google Drive Apps Script connector */}
+      <section className="rounded-xl border border-sky-500/35 bg-white dark:bg-[#111927] p-5 space-y-4 text-xs">
+        <div>
+          <h2 className="text-sm font-bold text-slate-900 dark:text-white flex items-center gap-2">
+            <Cloud className="h-4 w-4 text-sky-400" />
+            <span>Kết nối Google Drive bằng Apps Script</span>
+          </h2>
+          <p className="mt-1 text-[11px] text-slate-400">
+            Tạo Web App chạy bằng tài khoản Google Drive của bạn. Sau khi kết nối, sao lưu và ảnh
+            tải lên Drive không cần nhân viên đăng nhập Google.
+          </p>
+        </div>
+
+        <div className="rounded-lg border border-amber-500/30 bg-amber-500/10 p-3 text-[11px] leading-relaxed text-amber-200">
+          Ảnh được chia sẻ ở chế độ “bất kỳ ai có liên kết” để QR mở được không cần đăng nhập;
+          người có QR/liên kết có thể xem ảnh. Bản sao lưu JSON vẫn giữ riêng tư trong Drive.
+          Mã API nằm trong cấu hình ứng dụng; chỉ dùng với tài khoản nhân viên đáng tin cậy.
+          Nếu tài khoản Google Workspace chặn chia sẻ công khai, quản trị viên Google cần cho phép
+          quyền “bất kỳ ai có liên kết”.
+        </div>
+
+        <ol className="list-decimal space-y-1.5 pl-5 text-[11px] text-slate-400">
+          <li>Tạo một thư mục riêng trong Google Drive và sao chép ID thư mục từ URL.</li>
+          <li>Mở <a href="https://script.google.com" target="_blank" rel="noopener noreferrer" className="text-sky-400 underline">script.google.com</a>, tạo dự án, dán mã bên dưới sau khi điền API key và ID thư mục.</li>
+          <li>Chọn <strong className="text-slate-200">Triển khai → Tạo lần triển khai mới → Ứng dụng web</strong>; chạy dưới tài khoản của bạn, quyền truy cập chọn <strong className="text-slate-200">Bất kỳ ai</strong>, rồi cấp quyền Drive.</li>
+          <li>Sao chép URL Web App kết thúc bằng <code>/exec</code>, nhập cùng API key ở đây và lưu. Chạy thử sao lưu thủ công để xác nhận.</li>
+          <li>Khôi phục: tải tệp JSON từ thư mục Drive về máy, rồi dùng mục “Khôi phục từ tệp JSON cục bộ” bên dưới.</li>
+        </ol>
+
+        <form onSubmit={handleSaveAppsScriptConfig} className="space-y-3">
+          <div className="grid grid-cols-1 gap-3 md:grid-cols-2">
+            <div>
+              <label className="mb-1 block font-medium text-slate-400">URL Web App (/exec)</label>
+              <input
+                type="url"
+                value={appsScriptUrlInput}
+                onChange={(event) => setAppsScriptUrlInput(event.target.value)}
+                disabled={!canConfigureDrive}
+                placeholder="https://script.google.com/macros/s/.../exec"
+                className="w-full rounded-lg border border-slate-300 bg-slate-50 px-3 py-2 font-mono dark:border-slate-700 dark:bg-[#0e1523] disabled:opacity-50"
+              />
+            </div>
+            <div>
+              <label className="mb-1 block font-medium text-slate-400">Mã API bí mật (tối thiểu 32 ký tự)</label>
+              <div className="flex gap-2">
+                <input
+                  type="password"
+                  value={appsScriptKeyInput}
+                  onChange={(event) => setAppsScriptKeyInput(event.target.value)}
+                  disabled={!canConfigureDrive}
+                  placeholder="Tạo mã mới hoặc nhập mã trong Apps Script"
+                  className="min-w-0 flex-1 rounded-lg border border-slate-300 bg-slate-50 px-3 py-2 font-mono dark:border-slate-700 dark:bg-[#0e1523] disabled:opacity-50"
+                />
+                <button
+                  type="button"
+                  disabled={!canConfigureDrive}
+                  onClick={handleGenerateAppsScriptKey}
+                  className="rounded-lg border border-slate-300 px-3 py-2 font-semibold text-sky-300 hover:bg-sky-500/10 disabled:opacity-50"
+                >
+                  Tạo mã
+                </button>
+              </div>
+            </div>
+            <div>
+              <label className="mb-1 block font-medium text-slate-400">ID thư mục Drive (chỉ dùng để tạo mã)</label>
+              <input
+                type="text"
+                value={appsScriptFolderIdInput}
+                onChange={(event) => setAppsScriptFolderIdInput(event.target.value)}
+                disabled={!canConfigureDrive}
+                placeholder="ID nằm sau /folders/ trong URL Drive"
+                className="w-full rounded-lg border border-slate-300 bg-slate-50 px-3 py-2 font-mono dark:border-slate-700 dark:bg-[#0e1523] disabled:opacity-50"
+              />
+            </div>
+          </div>
+          {!canConfigureDrive && (
+            <p className="text-[11px] text-rose-400">
+              Chỉ quản trị viên có quyền cấu hình kết nối và xem mã triển khai.
+            </p>
+          )}
+          {canConfigureDrive && (
+            <>
+              <div className="flex flex-wrap gap-2">
+                <button
+                  type="submit"
+                  className="inline-flex items-center gap-1.5 rounded-lg bg-sky-500 px-4 py-2 font-semibold text-slate-950 hover:bg-sky-400"
+                >
+                  <CheckCircle2 className="h-3.5 w-3.5" />
+                  Lưu kết nối
+                </button>
+                <button
+                  type="button"
+                  onClick={() => void handleCopyAppsScript()}
+                  className="inline-flex items-center gap-1.5 rounded-lg border border-slate-300 px-4 py-2 font-semibold hover:bg-slate-500/10"
+                >
+                  <Copy className="h-3.5 w-3.5" />
+                  Sao chép mã Apps Script
+                </button>
+              </div>
+              <details className="rounded-lg border border-slate-200 dark:border-slate-800">
+                <summary className="cursor-pointer px-3 py-2 font-semibold text-slate-300">
+                  Xem mã Apps Script hoàn chỉnh
+                </summary>
+                <textarea
+                  readOnly
+                  rows={24}
+                  value={GOOGLE_DRIVE_APPS_SCRIPT_TEMPLATE
+                    .replace('REPLACE_WITH_A_LONG_RANDOM_SECRET', appsScriptKeyInput.trim() || 'REPLACE_WITH_A_LONG_RANDOM_SECRET')
+                    .replace('REPLACE_WITH_YOUR_DRIVE_FOLDER_ID', appsScriptFolderIdInput.trim() || 'REPLACE_WITH_YOUR_DRIVE_FOLDER_ID')}
+                  className="w-full resize-y border-t border-slate-200 bg-slate-50 p-3 font-mono text-[10px] text-slate-700 dark:border-slate-800 dark:bg-[#0e1523] dark:text-slate-300"
+                />
+              </details>
+            </>
+          )}
+        </form>
+      </section>
+
       {/* 2. SCHEDULED BACKUP SETTINGS */}
       <form
         onSubmit={handleSaveSchedule}
@@ -919,7 +1094,7 @@ export const AdminBackupTelegramSection: React.FC = () => {
               </p>
             </div>
 
-            {driveToken ? (
+            {driveToken || appsScriptDriveConfigured ? (
               <div className="flex flex-wrap items-center gap-1.5">
                 <button
                   type="button"
@@ -930,37 +1105,41 @@ export const AdminBackupTelegramSection: React.FC = () => {
                   <HardDrive className="h-3.5 w-3.5" />
                   <span>Sao lưu lên Drive</span>
                 </button>
-                <button
-                  type="button"
-                  disabled={driveBusy}
-                  onClick={async () => {
-                    setDriveBusy(true);
-                    try {
-                      const res = await syncWorkspaceToFirestore(state);
-                      notify(`Đã đồng bộ ${res.syncedRepairs} phiếu lên Firebase Firestore`);
-                    } catch (err) {
-                      notify(
-                        err instanceof Error ? err.message : 'Đồng bộ Firestore thất bại',
-                        'error'
-                      );
-                    } finally {
-                      setDriveBusy(false);
-                    }
-                  }}
-                  className="inline-flex items-center gap-1.5 rounded-lg border border-amber-500/40 bg-amber-500/10 px-2.5 py-2 font-semibold text-amber-300 hover:bg-amber-500/20 disabled:opacity-50 whitespace-nowrap"
-                >
-                  <Database className="h-3.5 w-3.5" />
-                  <span>Lưu Firestore</span>
-                </button>
-                <button
-                  type="button"
-                  disabled={driveBusy}
-                  onClick={() => void refreshDriveFiles()}
-                  title="Tải lại danh sách Drive"
-                  className="rounded-lg border border-slate-300 dark:border-slate-700 p-2 text-slate-300 hover:border-sky-500"
-                >
-                  <RefreshCw className="h-3.5 w-3.5" />
-                </button>
+                {driveToken && (
+                  <>
+                    <button
+                      type="button"
+                      disabled={driveBusy}
+                      onClick={async () => {
+                        setDriveBusy(true);
+                        try {
+                          const res = await syncWorkspaceToFirestore(state);
+                          notify(`Đã đồng bộ ${res.syncedRepairs} phiếu lên Firebase Firestore`);
+                        } catch (err) {
+                          notify(
+                            err instanceof Error ? err.message : 'Đồng bộ Firestore thất bại',
+                            'error'
+                          );
+                        } finally {
+                          setDriveBusy(false);
+                        }
+                      }}
+                      className="inline-flex items-center gap-1.5 rounded-lg border border-amber-500/40 bg-amber-500/10 px-2.5 py-2 font-semibold text-amber-300 hover:bg-amber-500/20 disabled:opacity-50 whitespace-nowrap"
+                    >
+                      <Database className="h-3.5 w-3.5" />
+                      <span>Lưu Firestore</span>
+                    </button>
+                    <button
+                      type="button"
+                      disabled={driveBusy}
+                      onClick={() => void refreshDriveFiles()}
+                      title="Tải lại danh sách Drive"
+                      className="rounded-lg border border-slate-300 dark:border-slate-700 p-2 text-slate-300 hover:border-sky-500"
+                    >
+                      <RefreshCw className="h-3.5 w-3.5" />
+                    </button>
+                  </>
+                )}
               </div>
             ) : (
               <button

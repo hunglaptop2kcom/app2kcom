@@ -135,11 +135,14 @@ export const InventoryQrModal: React.FC<InventoryQrModalProps> = ({
 
             <div className="flex-1 min-w-0 space-y-2 w-full">
               <div className="flex items-start justify-between gap-2 border-b border-slate-200 pb-2">
-                <div>
-                  <div className="text-[11px] font-semibold text-slate-500">
-                    {snapshot.store} · Tem kiểm kho nội bộ
+                <div className="flex items-start gap-2">
+                  <img src="/icon.svg" alt="Logo 2KCom ERP" className="h-6 w-6 shrink-0" />
+                  <div>
+                    <div className="text-[11px] font-semibold text-slate-500">
+                      {snapshot.store} · Tem kiểm kho nội bộ
+                    </div>
+                    <div className="text-sm font-bold text-slate-900 mt-0.5">{snapshot.name}</div>
                   </div>
-                  <div className="text-sm font-bold text-slate-900 mt-0.5">{snapshot.name}</div>
                 </div>
                 <span className="rounded bg-slate-900 px-2 py-0.5 font-mono text-[11px] font-bold text-white">
                   {snapshot.code}

@@ -21,6 +21,7 @@ export function createSeedState(): ErpState {
     repairs: [],
     customers: [],
     orders: [],
+    quotes: [],
     inboundReceipts: [],
     expenses: [],
     staff: [],
