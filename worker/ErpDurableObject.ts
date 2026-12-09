@@ -16,6 +16,7 @@ import {
 import {
   TELEGRAM_BOT_COMMANDS,
   handleTelegramCommandText,
+  normalizeTelegramCommand,
 } from '../src/utils/companyTelegramReports.ts';
 
 export interface WorkerEnv {
@@ -59,6 +60,7 @@ interface RuntimeTelegramConfig {
   commandsRegisteredToken: string;
   webhookUrl: string;
   webhookSecret?: string;
+  lastWebhookUpdateAt?: string;
   lastCommandAt: string;
   lastCommandSummary: string;
   lastPollingError: string;
@@ -125,6 +127,12 @@ type TelegramUpdateItem = {
   message?: { chat?: TelegramChatObj; text?: string };
   channel_post?: { chat?: TelegramChatObj; text?: string };
   my_chat_member?: { chat?: TelegramChatObj };
+};
+
+type TelegramWebhookInfo = {
+  url?: string;
+  pending_update_count?: number;
+  last_error_message?: string;
 };
 
 const USERNAME_REGEX = /^[a-z0-9._-]{3,32}$/;
@@ -417,6 +425,7 @@ export class ErpHub extends DurableObject<WorkerEnv> {
         commandsRegisteredToken: '',
         webhookUrl: '',
         webhookSecret: '',
+        lastWebhookUpdateAt: '',
         lastCommandAt: '',
         lastCommandSummary: '',
         lastPollingError: '',
@@ -451,6 +460,7 @@ export class ErpHub extends DurableObject<WorkerEnv> {
     method:
       | 'getMe'
       | 'getChat'
+      | 'getWebhookInfo'
       | 'sendMessage'
       | 'getUpdates'
       | 'setMyCommands'
@@ -1632,10 +1642,10 @@ export class ErpHub extends DurableObject<WorkerEnv> {
         });
       }
 
-      const me = await this.callTelegramApi<{ username?: string; first_name?: string }>(
-        token,
-        'getMe'
-      );
+      const [me, webhookInfo] = await Promise.all([
+        this.callTelegramApi<{ username?: string; first_name?: string }>(token, 'getMe'),
+        this.callTelegramApi<TelegramWebhookInfo>(token, 'getWebhookInfo'),
+      ]);
       const botVerified = Boolean(me.ok && me.result);
       if (botVerified && me.result) {
         const botUsername = me.result.username || '';
@@ -1656,6 +1666,26 @@ export class ErpHub extends DurableObject<WorkerEnv> {
           : !chatCheck?.ok
             ? chatCheck?.description || 'Bot không truy cập được Chat ID đã cấu hình'
             : '';
+      const activeWebhookUrl = webhookInfo.result?.url || '';
+      let webhookStoreId = '';
+      if (activeWebhookUrl) {
+        try {
+          webhookStoreId = new URL(activeWebhookUrl).searchParams.get('storeId') || 'default';
+        } catch {
+          webhookStoreId = 'unknown';
+        }
+      }
+      const expectedStoreId = (request.headers.get('x-store-id') || 'default')
+        .trim()
+        .toLowerCase();
+      const webhookError = !webhookInfo.ok
+        ? webhookInfo.description || 'Không đọc được trạng thái webhook Telegram'
+        : !activeWebhookUrl
+            ? 'Telegram chưa có webhook hoạt động'
+            : webhookInfo.result?.last_error_message ||
+              (webhookStoreId !== expectedStoreId
+                ? `Webhook đang trỏ tới cửa hàng "${webhookStoreId}", hiện tại là "${expectedStoreId}"`
+                : '');
 
       return jsonResponse({
         connected: Boolean(botVerified && chatCheck?.ok),
@@ -1675,6 +1705,12 @@ export class ErpHub extends DurableObject<WorkerEnv> {
         lastCommandAt: cfg.lastCommandAt,
         lastCommandSummary: cfg.lastCommandSummary,
         lastPollingError: cfg.lastPollingError,
+        webhookUrl: activeWebhookUrl,
+        webhookStoreId,
+        webhookPendingUpdates: webhookInfo.result?.pending_update_count ?? 0,
+        webhookError,
+        webhookSecretConfigured: Boolean(cfg.webhookSecret),
+        lastWebhookUpdateAt: cfg.lastWebhookUpdateAt || '',
         connectionError,
       });
     }
@@ -1805,6 +1841,9 @@ export class ErpHub extends DurableObject<WorkerEnv> {
         lastCommandAt: cfg.lastCommandAt,
         lastCommandSummary: cfg.lastCommandSummary,
         lastPollingError: cfg.lastPollingError,
+        webhookUrl: cfg.webhookUrl,
+        webhookSecretConfigured: Boolean(cfg.webhookSecret),
+        lastWebhookUpdateAt: cfg.lastWebhookUpdateAt || '',
       });
     }
 
@@ -1867,6 +1906,7 @@ export class ErpHub extends DurableObject<WorkerEnv> {
         commandsRegisteredToken: '',
         webhookUrl: '',
         webhookSecret: '',
+        lastWebhookUpdateAt: '',
         lastCommandAt: '',
         lastCommandSummary: '',
         lastPollingError: '',
@@ -1922,33 +1962,49 @@ export class ErpHub extends DurableObject<WorkerEnv> {
         return jsonResponse({ ok: false, error: 'Webhook không hợp lệ' }, 401);
       }
       const { token } = this.getEffectiveToken(cfg);
-      const item = await readJsonBody<TelegramUpdateItem>(request);
-      if (item && token && cfg.pollingEnabled) {
-        const msgObj = item.message || item.channel_post;
-        const chatObj = msgObj?.chat || item.my_chat_member?.chat;
-        const chatIdStr = this.recordChatFromObj(cfg, chatObj);
-        const text = typeof msgObj?.text === 'string' ? msgObj.text.trim() : '';
-        if (chatIdStr && text.startsWith('/')) {
-          const syncStore = this.getSyncStore();
-          const configuredChatId = this.getEffectiveChatId(cfg);
-          const reply = handleTelegramCommandText(
-            text,
-            syncStore.state,
-            chatIdStr,
-            configuredChatId
-          );
-          if (reply) {
-            await this.callTelegramApi(token, 'sendMessage', {
-              chat_id: chatIdStr,
-              text: reply.slice(0, 4096),
-              disable_web_page_preview: true,
-            });
-            cfg.lastCommandAt = new Date().toISOString();
-            cfg.lastCommandSummary = `${text.split(/\s+/)[0]} (${chatIdStr})`;
-          }
-        }
-        this.saveTelegramConfig(cfg);
+      if (!token) {
+        return jsonResponse({ ok: false, error: 'Chưa cấu hình token Telegram cho cửa hàng này' }, 503);
       }
+      const item = await readJsonBody<TelegramUpdateItem>(request);
+      if (!item || typeof item.update_id !== 'number') {
+        return jsonResponse({ ok: false, error: 'Telegram update không hợp lệ' }, 400);
+      }
+
+      cfg.lastWebhookUpdateAt = new Date().toISOString();
+      const msgObj = item.message || item.channel_post;
+      const chatObj = msgObj?.chat || item.my_chat_member?.chat;
+      const chatIdStr = this.recordChatFromObj(cfg, chatObj);
+      const text = typeof msgObj?.text === 'string' ? msgObj.text.trim() : '';
+      const command = normalizeTelegramCommand(text);
+      const isBootstrapCommand = command === '/start' || command === '/id';
+
+      if (chatIdStr && command && (cfg.pollingEnabled || isBootstrapCommand)) {
+        const syncStore = this.getSyncStore();
+        const configuredChatId = this.getEffectiveChatId(cfg);
+        const reply = handleTelegramCommandText(
+          text,
+          syncStore.state,
+          chatIdStr,
+          configuredChatId
+        );
+        if (reply) {
+          const sendResult = await this.callTelegramApi(token, 'sendMessage', {
+            chat_id: chatIdStr,
+            text: reply.slice(0, 4096),
+            disable_web_page_preview: true,
+          });
+          if (!sendResult.ok) {
+            cfg.lastPollingError =
+              sendResult.description || 'Telegram không gửi được câu trả lời cho lệnh';
+            this.saveTelegramConfig(cfg);
+            return jsonResponse({ ok: false, error: cfg.lastPollingError }, 502);
+          }
+          cfg.lastCommandAt = new Date().toISOString();
+          cfg.lastCommandSummary = `${text.split(/\s+/)[0]} (${chatIdStr})`;
+          cfg.lastPollingError = '';
+        }
+      }
+      this.saveTelegramConfig(cfg);
       return jsonResponse({ ok: true });
     }
 
