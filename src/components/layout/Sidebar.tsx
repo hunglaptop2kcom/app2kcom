@@ -31,6 +31,7 @@ import {
   Printer,
   Camera,
   QrCode,
+  FileText,
 } from 'lucide-react';
 import { NavTab } from '../../types/erp';
 import { useErpStore } from '../../store/useErpStore';
@@ -114,6 +115,7 @@ export const Sidebar: React.FC<SidebarProps> = ({
           badgeTone: 'cyan',
         },
         { id: 'device-sales', label: 'Bán máy & Xuất kho', icon: ArrowUpRight },
+        { id: 'quotes', label: 'Báo giá khách hàng', icon: FileText },
         { id: 'customers', label: 'Khách hàng', icon: Users },
         {
           id: 'loyal-technicians',

@@ -8,6 +8,7 @@ export type NavTab =
   | 'pos'
   | 'parts-inventory'
   | 'device-sales'
+  | 'quotes'
   | 'customers'
   | 'loyal-technicians'
   | 'quick-repair'
@@ -157,6 +158,7 @@ export interface Customer {
   tier: CustomerTier;
   discountPercent?: number;
   partnerShop?: string;
+  mapUrl?: string;
   note: string;
   totalSpent: number;
   totalPaid: number;
@@ -201,6 +203,31 @@ export interface SalesOrder {
   deliveryNote?: string;
   deliveredAt?: string;
   createdAt: string;
+}
+
+export interface SalesQuote {
+  id: string;
+  code: string;
+  customerId?: string;
+  customerName: string;
+  customerPhone: string;
+  items: {
+    id: string;
+    name: string;
+    skuOrImei: string;
+    qty: number;
+    unitPrice: number;
+  }[];
+  subtotal: number;
+  discount: number;
+  taxRatePercent: number;
+  taxAmount: number;
+  total: number;
+  staffName: string;
+  warrantyMonths: number;
+  note: string;
+  createdAt: string;
+  validUntil: string;
 }
 
 export interface InboundReceipt {
@@ -288,6 +315,8 @@ export interface StoreSettings {
   backupTime?: string;
   backupIntervalHours?: number;
   backupDestination?: 'server' | 'drive' | 'both';
+  googleDriveAppsScriptUrl?: string;
+  googleDriveAppsScriptApiKey?: string;
   lastServerBackupAt?: string;
   lastServerBackupFile?: string;
   lastDriveBackupAt?: string;
@@ -331,6 +360,7 @@ export interface ServiceJobData {
   customerPhone?: string;
   customerAddress?: string;
   mapUrl?: string;
+  deviceImages?: string[];
   scheduledAt?: string;
   scheduledGoAt?: string;
   scheduledFinishAt?: string;
@@ -403,6 +433,7 @@ export interface ErpState {
   repairs: RepairTicket[];
   customers: Customer[];
   orders: SalesOrder[];
+  quotes: SalesQuote[];
   inboundReceipts: InboundReceipt[];
   expenses: RepairExpense[];
   staff: StaffMember[];

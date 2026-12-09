@@ -724,6 +724,7 @@ export const PosView: React.FC<PosViewProps> = ({
                       })),
                       subtotal,
                       discount,
+                      taxRatePercent: state.settings.taxRatePercent,
                       taxAmount,
                       total: grandTotal,
                       staffName: deliveryStaffName || state.settings.storeName,

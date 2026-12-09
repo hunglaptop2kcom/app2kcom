@@ -169,6 +169,8 @@ export function exportSalesOrderXlsx(
 
 export interface QuoteExportPayload {
   code?: string;
+  createdAt?: string;
+  validUntil?: string;
   customerName: string;
   customerPhone: string;
   items: {
@@ -179,6 +181,7 @@ export interface QuoteExportPayload {
   }[];
   subtotal: number;
   discount: number;
+  taxRatePercent?: number;
   taxAmount: number;
   total: number;
   staffName: string;
@@ -190,6 +193,9 @@ export function exportQuoteXlsx(
   quote: QuoteExportPayload,
   settings: StoreSettings
 ): void {
+  const createdAt = quote.createdAt || new Date().toISOString();
+  const defaultValidUntil = new Date(createdAt);
+  defaultValidUntil.setDate(defaultValidUntil.getDate() + 7);
   const quoteCode =
     quote.code || `BG-${new Date().toISOString().slice(0, 10).replace(/-/g, '')}`;
   const rows: (string | number)[][] = [
@@ -197,8 +203,8 @@ export function exportQuoteXlsx(
     [`Hotline: ${settings.phone} · ${settings.address}`, '', '', `Mã báo giá: ${quoteCode}`],
     [],
     ['Khách hàng', quote.customerName || 'Khách lẻ', 'Số điện thoại', quote.customerPhone || '—'],
-    ['Ngày báo giá', formatDateTime(new Date().toISOString()), 'Nhân viên tư vấn', quote.staffName],
-    ['Bảo hành dự kiến', `${quote.warrantyMonths ?? 6} tháng`, 'Hiệu lực báo giá', '07 ngày kể từ ngày lập'],
+    ['Ngày báo giá', formatDateTime(createdAt), 'Nhân viên tư vấn', quote.staffName],
+    ['Bảo hành dự kiến', `${quote.warrantyMonths ?? 6} tháng`, 'Hiệu lực báo giá', formatDate(quote.validUntil || defaultValidUntil.toISOString())],
     ...(quote.note ? [['Ghi chú báo giá', quote.note]] : []),
     [],
     ['STT', 'Tên thiết bị / Sản phẩm', 'SKU / IMEI', 'SL', 'Đơn giá', 'Thành tiền'],
@@ -213,7 +219,7 @@ export function exportQuoteXlsx(
     [],
     ['', '', '', '', 'Tạm tính', quote.subtotal],
     ['', '', '', '', 'Chiết khấu / Giảm giá', quote.discount],
-    ['', '', '', '', 'Thuế VAT', quote.taxAmount],
+    ['', '', '', '', `Thuế VAT (${quote.taxRatePercent ?? 0}%)`, quote.taxAmount],
     ['', '', '', '', 'TỔNG BÁO GIÁ', quote.total],
   ];
 

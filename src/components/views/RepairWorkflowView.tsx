@@ -31,34 +31,8 @@ import {
   Camera,
   X,
 } from 'lucide-react';
-
-async function compressImageFile(file: File, maxDim = 800, quality = 0.72): Promise<string> {
-  return new Promise((resolve, reject) => {
-    const reader = new FileReader();
-    reader.onerror = () => reject(new Error('Không thể đọc file ảnh'));
-    reader.onload = () => {
-      const img = new Image();
-      img.onerror = () => reject(new Error('Ảnh không hợp lệ'));
-      img.onload = () => {
-        const scale = Math.min(1, maxDim / Math.max(img.width, img.height));
-        const w = Math.max(1, Math.round(img.width * scale));
-        const h = Math.max(1, Math.round(img.height * scale));
-        const canvas = document.createElement('canvas');
-        canvas.width = w;
-        canvas.height = h;
-        const ctx = canvas.getContext('2d');
-        if (!ctx) {
-          resolve(String(reader.result || ''));
-          return;
-        }
-        ctx.drawImage(img, 0, 0, w, h);
-        resolve(canvas.toDataURL('image/jpeg', quality));
-      };
-      img.src = String(reader.result || '');
-    };
-    reader.readAsDataURL(file);
-  });
-}
+import { compressImageFile } from '../../utils/imageCompression';
+import { uploadDeviceImagesToDrive } from '../../utils/googleAppsScriptDrive';
 
 const DEVICE_CONDITION_PICKS = [
   'Nguyên vẹn',
@@ -1456,18 +1430,28 @@ export const RepairWorkflowView: React.FC<RepairWorkflowViewProps> = ({
                   multiple
                   className="hidden"
                   onChange={async (e) => {
+                    const input = e.currentTarget;
                     const files = Array.from(e.target.files || []).slice(
                       0,
                       Math.max(0, 6 - cImages.length)
                     );
-                    const compressed = await Promise.all(
-                      files.map((f) => compressImageFile(f).catch(() => ''))
-                    );
-                    const valid = compressed.filter(Boolean);
-                    if (valid.length > 0) {
-                      setCImages((prev) => [...prev, ...valid].slice(0, 6));
+                    try {
+                      const compressed = await Promise.all(files.map((file) => compressImageFile(file)));
+                      const savedImages = await uploadDeviceImagesToDrive(compressed, {
+                        url: state.settings.googleDriveAppsScriptUrl,
+                        apiKey: state.settings.googleDriveAppsScriptApiKey,
+                      });
+                      if (savedImages.length > 0) {
+                        setCImages((prev) => [...prev, ...savedImages].slice(0, 6));
+                      }
+                    } catch (error) {
+                      notify(
+                        error instanceof Error ? error.message : 'Không thể xử lý ảnh đã chọn',
+                        'error'
+                      );
+                    } finally {
+                      input.value = '';
                     }
-                    e.target.value = '';
                   }}
                 />
               </label>
@@ -1717,21 +1701,31 @@ export const RepairWorkflowView: React.FC<RepairWorkflowViewProps> = ({
                       multiple
                       className="hidden"
                       onChange={async (e) => {
+                        const input = e.currentTarget;
                         const existing = selectedTicket.deviceImages || [];
                         const files = Array.from(e.target.files || []).slice(
                           0,
                           Math.max(0, 6 - existing.length)
                         );
-                        const compressed = await Promise.all(
-                          files.map((f) => compressImageFile(f).catch(() => ''))
-                        );
-                        const valid = compressed.filter(Boolean);
-                        if (valid.length > 0) {
-                          updateRepairTicket(selectedTicket.id, {
-                            deviceImages: [...existing, ...valid].slice(0, 6),
+                        try {
+                          const compressed = await Promise.all(files.map((file) => compressImageFile(file)));
+                          const savedImages = await uploadDeviceImagesToDrive(compressed, {
+                            url: state.settings.googleDriveAppsScriptUrl,
+                            apiKey: state.settings.googleDriveAppsScriptApiKey,
                           });
+                          if (savedImages.length > 0) {
+                            updateRepairTicket(selectedTicket.id, {
+                              deviceImages: [...existing, ...savedImages].slice(0, 6),
+                            });
+                          }
+                        } catch (error) {
+                          notify(
+                            error instanceof Error ? error.message : 'Không thể xử lý ảnh đã chọn',
+                            'error'
+                          );
+                        } finally {
+                          input.value = '';
                         }
-                        e.target.value = '';
                       }}
                     />
                   </label>

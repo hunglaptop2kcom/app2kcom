@@ -111,6 +111,15 @@ export const TicketQrModal: React.FC<TicketQrModalProps> = ({
     };
   }, [qrUrl]);
 
+  useEffect(() => {
+    const cleanup = () => document.body.classList.remove('printing-voucher');
+    window.addEventListener('afterprint', cleanup);
+    return () => {
+      cleanup();
+      window.removeEventListener('afterprint', cleanup);
+    };
+  }, []);
+
   const handleCopyLink = async () => {
     if (!qrUrl) return;
     try {
@@ -132,6 +141,14 @@ export const TicketQrModal: React.FC<TicketQrModalProps> = ({
     notify(`Đã tải ảnh mã QR cho phiếu ${ticket.code}`);
   };
 
+  const handlePrint = () => {
+    document.body.classList.add('printing-voucher');
+    window.setTimeout(() => {
+      window.print();
+      window.setTimeout(() => document.body.classList.remove('printing-voucher'), 600);
+    }, 60);
+  };
+
   return (
     <Modal
       open={!!ticket}
@@ -143,7 +160,7 @@ export const TicketQrModal: React.FC<TicketQrModalProps> = ({
       {ticket && (
         <div className="space-y-4 text-xs">
           {/* Printable Sticker Card */}
-          <div className="rounded-xl border border-slate-300 bg-white p-5 text-slate-900">
+          <div className="voucher-print-area rounded-xl border border-slate-300 bg-white p-5 text-slate-900">
             <div className="flex flex-col sm:flex-row items-center gap-5">
               <div className="shrink-0 flex flex-col items-center">
                 <TicketQrImage ticket={ticket} size={184} />
@@ -156,6 +173,7 @@ export const TicketQrModal: React.FC<TicketQrModalProps> = ({
                 <div className="flex flex-wrap items-center justify-between gap-2 border-b border-slate-200 pb-2">
                   <div>
                     <div className="text-[11px] font-semibold text-slate-500">
+                      <img src="/icon.svg" alt="Logo 2KCom ERP" className="mr-1 inline-block h-5 w-5 align-middle" />
                       {state.settings.storeName} · {state.settings.phone}
                     </div>
                     <div className="font-mono text-base font-bold text-slate-900">
@@ -282,7 +300,7 @@ export const TicketQrModal: React.FC<TicketQrModalProps> = ({
               </button>
               <button
                 type="button"
-                onClick={() => window.print()}
+                onClick={handlePrint}
                 className="inline-flex items-center gap-1.5 rounded-lg bg-amber-500 px-4 py-2 font-semibold text-slate-950 hover:bg-amber-400"
               >
                 <Printer className="h-3.5 w-3.5" />

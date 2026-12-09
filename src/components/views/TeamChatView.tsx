@@ -18,6 +18,7 @@ import {
   CalendarClock,
   PhoneCall,
   PackageCheck,
+  Camera,
 } from 'lucide-react';
 import { JobLocationType, NavTab, ServiceJobData } from '../../types/erp';
 import { getLocalTodayKey, useErpStore } from '../../store/useErpStore';
@@ -34,9 +35,12 @@ import {
   isCompanyLunchBreakActive,
 } from '../../utils/dispatchAndSchedule';
 import { isSafeHttpUrl, sanitizeMapUrl } from '../../utils/urlSafety';
+import { compressImageFile } from '../../utils/imageCompression';
+import { uploadDeviceImagesToDrive } from '../../utils/googleAppsScriptDrive';
 import { useAuthStore } from '../../store/useAuthStore';
 import { hasPermission } from '../../utils/permissions';
 import { Modal } from '../common/Modal';
+import { DeviceImageGallery } from '../common/DeviceImageGallery';
 
 interface TeamChatViewProps {
   onNavigate: (tab: NavTab) => void;
@@ -67,6 +71,7 @@ export const TeamChatView: React.FC<TeamChatViewProps> = ({ onNavigate }) => {
     checkInStaffAttendance,
     autoAssignOpenJobs,
     updateSettings,
+    notify,
   } = useErpStore();
   const { currentUser } = useAuthStore();
 
@@ -100,6 +105,7 @@ export const TeamChatView: React.FC<TeamChatViewProps> = ({ onNavigate }) => {
   const [jobManualCommInput, setJobManualCommInput] = useState<string>('');
   const [jobLinkedCode, setJobLinkedCode] = useState('');
   const [jobNote, setJobNote] = useState('');
+  const [jobDeviceImages, setJobDeviceImages] = useState<string[]>([]);
 
   const feedEndRef = useRef<HTMLDivElement | null>(null);
 
@@ -112,6 +118,8 @@ export const TeamChatView: React.FC<TeamChatViewProps> = ({ onNavigate }) => {
   const isAdmin =
     hasPermission(currentUser, 'action:post_jobs') ||
     currentActorStaff?.role === 'Quản trị hệ thống';
+  const canManageCommissions = hasPermission(currentUser, 'action:manage_commissions');
+  const canPostJob = Boolean(currentUser);
 
   const jobMessages = useMemo(
     () => state.chatMessages.filter((m) => m.type === 'job' && m.job),
@@ -144,9 +152,11 @@ export const TeamChatView: React.FC<TeamChatViewProps> = ({ onNavigate }) => {
     setSelectedRepairId(repairId);
     const ticket = state.repairs.find((r) => r.id === repairId);
     if (ticket) {
+      setSelectedCustomerId(ticket.customerId);
       setJobTitle(`Xử lý máy ${ticket.deviceName} (${ticket.customerName})`);
-      setJobDevice(`${ticket.deviceName} — ${ticket.customerName}`);
+      setJobDevice(ticket.deviceName);
       setJobIssue(ticket.issue);
+      setJobDeviceImages(ticket.deviceImages || []);
       setJobLinkedCode(ticket.code);
       setJobCustomerName(ticket.customerName);
       setJobCustomerPhone(ticket.customerPhone);
@@ -155,6 +165,7 @@ export const TeamChatView: React.FC<TeamChatViewProps> = ({ onNavigate }) => {
       if (cust?.address) {
         setJobCustomerAddress(cust.address);
       }
+      setJobMapUrl(cust?.mapUrl || ticket.mapUrl || '');
       if (ticket.serviceType) {
         setJobLocationType(ticket.serviceType);
       }
@@ -178,6 +189,7 @@ export const TeamChatView: React.FC<TeamChatViewProps> = ({ onNavigate }) => {
       setJobCustomerName(cust.name);
       setJobCustomerPhone(cust.phone);
       if (cust.address) setJobCustomerAddress(cust.address);
+      setJobMapUrl(cust.mapUrl || '');
     }
   };
 
@@ -195,10 +207,12 @@ export const TeamChatView: React.FC<TeamChatViewProps> = ({ onNavigate }) => {
       rewardAmount: jobReward,
       priority: jobPriority,
       locationType: jobLocationType,
+      customerId: selectedCustomerId || undefined,
       customerName: jobCustomerName,
       customerPhone: jobCustomerPhone,
       customerAddress: jobCustomerAddress,
       mapUrl: jobMapUrl,
+      deviceImages: jobDeviceImages,
       scheduledAt: jobScheduledAt ? new Date(jobScheduledAt).toISOString() : undefined,
       manualCommission: parsedManual,
       linkedTicketCode: jobLinkedCode,
@@ -218,6 +232,7 @@ export const TeamChatView: React.FC<TeamChatViewProps> = ({ onNavigate }) => {
     setJobManualCommInput('');
     setJobLinkedCode('');
     setJobNote('');
+    setJobDeviceImages([]);
     setPostJobOpen(false);
     setTimeout(() => feedEndRef.current?.scrollIntoView({ behavior: 'smooth' }), 80);
   };
@@ -232,7 +247,7 @@ export const TeamChatView: React.FC<TeamChatViewProps> = ({ onNavigate }) => {
             <span>Kênh Chat &amp; Nhận Kèo Dịch Vụ</span>
           </h1>
           <p className="text-xs text-slate-500 dark:text-slate-400 mt-0.5">
-            Quản trị viên gửi kèo dịch vụ lên kênh chat để nhân viên tự bấm nhận · Mỗi kèo có giới hạn xử lý trong vòng 1 tiếng (60 phút)
+            Mọi nhân viên đều có thể đăng kèo dịch vụ để cả đội tự nhận · Mỗi kèo có giới hạn xử lý trong vòng 1 tiếng (60 phút)
           </p>
         </div>
 
@@ -245,7 +260,7 @@ export const TeamChatView: React.FC<TeamChatViewProps> = ({ onNavigate }) => {
             </span>
           </div>
 
-          {isAdmin && (
+          {canPostJob && (
             <button
               type="button"
               onClick={() => setPostJobOpen(true)}
@@ -593,6 +608,12 @@ export const TeamChatView: React.FC<TeamChatViewProps> = ({ onNavigate }) => {
                         )}
                         {msg.content && (
                           <div className="text-[11px] text-slate-400 mt-1">{msg.content}</div>
+                        )}
+                        {job.deviceImages && job.deviceImages.length > 0 && (
+                          <DeviceImageGallery
+                            images={job.deviceImages}
+                            altPrefix={`Ảnh ${job.deviceName}`}
+                          />
                         )}
                         {(job.customerAddress || isSafeHttpUrl(job.mapUrl)) && (
                           <div className="mt-2 flex flex-wrap items-center justify-between gap-2 rounded-lg border border-sky-500/30 bg-sky-500/10 px-3 py-2 text-xs">
@@ -1244,6 +1265,97 @@ export const TeamChatView: React.FC<TeamChatViewProps> = ({ onNavigate }) => {
         maxWidth="lg"
       >
         <form onSubmit={handleSubmitJob} className="space-y-3.5 text-xs">
+          {/* Customer details are shared across jobs and the company directory. */}
+          <div className="rounded-xl border border-emerald-500/30 bg-slate-50 dark:bg-[#0e1523] p-3 space-y-2.5">
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <span className="text-[11px] font-semibold text-emerald-400">
+                Khách hàng đồng bộ toàn hệ thống
+              </span>
+              <select
+                value={selectedCustomerId}
+                onChange={(e) => handlePickExistingCustomer(e.target.value)}
+                className="rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 px-2.5 py-1 text-[11px]"
+              >
+                <option value="">— Chọn khách hàng ({state.customers.length}) —</option>
+                {state.customers.map((c) => (
+                  <option key={c.id} value={c.id}>
+                    {c.name} · {c.phone}
+                  </option>
+                ))}
+              </select>
+            </div>
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+              <div>
+                <label className="block font-medium text-slate-300 mb-1">Tên khách hàng</label>
+                <input
+                  type="text"
+                  value={jobCustomerName}
+                  onChange={(e) => setJobCustomerName(e.target.value)}
+                  placeholder="VD: Anh Minh Dĩ An"
+                  className="w-full rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 px-3 py-2"
+                />
+              </div>
+              <div>
+                <label className="block font-medium text-slate-300 mb-1">SĐT khách hàng</label>
+                <input
+                  type="text"
+                  value={jobCustomerPhone}
+                  onChange={(e) => setJobCustomerPhone(e.target.value)}
+                  placeholder="09xx xxx xxx"
+                  className="w-full rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 px-3 py-2 font-mono"
+                />
+              </div>
+              <div>
+                <label className="block font-medium text-slate-300 mb-1">Địa chỉ khách hàng</label>
+                <input
+                  type="text"
+                  value={jobCustomerAddress}
+                  onChange={(e) => setJobCustomerAddress(e.target.value)}
+                  placeholder="VD: 123 Nguyễn An Ninh, Dĩ An, Bình Dương"
+                  className="w-full rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 px-3 py-2"
+                />
+              </div>
+              <div>
+                <div className="flex items-center justify-between gap-2 mb-1">
+                  <label className="block font-medium text-slate-300">Link Google Maps</label>
+                  {jobCustomerAddress.trim() && (
+                    <button
+                      type="button"
+                      onClick={() => {
+                        const generated = sanitizeMapUrl(undefined, jobCustomerAddress);
+                        if (generated) setJobMapUrl(generated);
+                      }}
+                      className="text-[10px] font-semibold text-amber-400 hover:underline"
+                    >
+                      Tạo từ địa chỉ
+                    </button>
+                  )}
+                </div>
+                <input
+                  type="url"
+                  value={jobMapUrl}
+                  onChange={(e) => setJobMapUrl(e.target.value)}
+                  placeholder="https://maps.app.goo.gl/..."
+                  className="w-full rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 px-3 py-2"
+                />
+                <p className="mt-1 text-[10px] text-slate-500">
+                  Link được lưu trong hồ sơ khách hàng, không bị thay đổi khi đăng kèo sau.
+                </p>
+              </div>
+              <div>
+                <label className="block font-medium text-slate-300 mb-1">
+                  Thời gian hẹn khách
+                </label>
+                <input
+                  type="datetime-local"
+                  value={jobScheduledAt}
+                  onChange={(e) => setJobScheduledAt(e.target.value)}
+                  className="w-full rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 px-3 py-2 font-mono"
+                />
+              </div>
+            </div>
+          </div>
+
           <div>
             <label className="block font-medium text-slate-400 mb-1">
               Lấy nhanh từ phiếu sửa chữa đang xử lý (tuỳ chọn)
@@ -1276,13 +1388,13 @@ export const TeamChatView: React.FC<TeamChatViewProps> = ({ onNavigate }) => {
 
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
             <div>
-              <label className="block font-medium text-slate-400 mb-1">Thiết bị &amp; Khách *</label>
+              <label className="block font-medium text-slate-400 mb-1">Thiết bị *</label>
               <input
                 type="text"
                 required
                 value={jobDevice}
                 onChange={(e) => setJobDevice(e.target.value)}
-                placeholder="VD: Dell Latitude 7420 (Anh Bình)"
+                placeholder="VD: Dell Latitude 7420"
                 className="w-full rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 px-3 py-2"
               />
             </div>
@@ -1308,6 +1420,75 @@ export const TeamChatView: React.FC<TeamChatViewProps> = ({ onNavigate }) => {
               placeholder="VD: Kiểm tra IC sạc, báo giá trong 30 phút..."
               className="w-full rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 px-3 py-2"
             />
+          </div>
+
+          <div className="space-y-2">
+            <label className="flex items-center gap-1.5 font-medium text-slate-400">
+              <Camera className="h-3.5 w-3.5 text-amber-400" />
+              Ảnh thiết bị ({jobDeviceImages.length}/6)
+            </label>
+            <label className="inline-flex cursor-pointer items-center gap-1.5 rounded-lg border border-amber-500/40 bg-amber-500/10 px-3 py-1.5 text-[11px] font-semibold text-amber-300 hover:bg-amber-500/20">
+              <Camera className="h-3.5 w-3.5" />
+              Chọn / chụp ảnh
+              <input
+                type="file"
+                accept="image/*"
+                multiple
+                className="hidden"
+                onChange={async (event) => {
+                  const input = event.currentTarget;
+                  const files = Array.from(input.files || []).slice(
+                    0,
+                    Math.max(0, 6 - jobDeviceImages.length)
+                  );
+                  try {
+                    const compressed = await Promise.all(
+                      files.map((file) => compressImageFile(file))
+                    );
+                    const savedImages = await uploadDeviceImagesToDrive(compressed, {
+                      url: state.settings.googleDriveAppsScriptUrl,
+                      apiKey: state.settings.googleDriveAppsScriptApiKey,
+                    });
+                    if (savedImages.length > 0) {
+                      setJobDeviceImages((current) => [...current, ...savedImages].slice(0, 6));
+                    }
+                  } catch (error) {
+                    notify(
+                      error instanceof Error ? error.message : 'Không thể xử lý ảnh đã chọn',
+                      'error'
+                    );
+                  } finally {
+                    input.value = '';
+                  }
+                }}
+              />
+            </label>
+            {jobDeviceImages.length > 0 && (
+              <div className="grid grid-cols-3 gap-2 sm:grid-cols-6">
+                {jobDeviceImages.map((image, index) => (
+                  <div
+                    key={`job-image-${index}`}
+                    className="group relative aspect-square overflow-hidden rounded-lg border border-slate-700"
+                  >
+                    <img
+                      src={image}
+                      alt={`Ảnh thiết bị ${index + 1}`}
+                      className="h-full w-full cursor-pointer object-cover"
+                    />
+                    <button
+                      type="button"
+                      onClick={() =>
+                        setJobDeviceImages((current) => current.filter((_, itemIndex) => itemIndex !== index))
+                      }
+                      className="absolute right-1 top-1 rounded-full bg-rose-600/90 px-1.5 text-sm font-bold text-white"
+                      aria-label={`Xóa ảnh thiết bị ${index + 1}`}
+                    >
+                      ×
+                    </button>
+                  </div>
+                ))}
+              </div>
+            )}
           </div>
 
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
@@ -1338,65 +1519,6 @@ export const TeamChatView: React.FC<TeamChatViewProps> = ({ onNavigate }) => {
             </div>
           </div>
 
-          {/* Customer Sync Section (ALL jobs auto-sync to state.customers) */}
-          <div className="rounded-xl border border-slate-200 dark:border-slate-800 bg-slate-50 dark:bg-[#0e1523] p-3 space-y-2.5">
-            <div className="flex flex-wrap items-center justify-between gap-2">
-              <span className="text-[11px] font-semibold text-emerald-400">
-                Thông tin Khách hàng (Tự động đồng bộ vào mục Khách hàng toàn app)
-              </span>
-              <select
-                value={selectedCustomerId}
-                onChange={(e) => handlePickExistingCustomer(e.target.value)}
-                className="rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 px-2.5 py-1 text-[11px]"
-              >
-                <option value="">— Chọn nhanh từ danh bạ khách ({state.customers.length}) —</option>
-                {state.customers.map((c) => (
-                  <option key={c.id} value={c.id}>
-                    {c.name} · {c.phone}
-                  </option>
-                ))}
-              </select>
-            </div>
-            <div className="grid grid-cols-1 sm:grid-cols-3 gap-2.5">
-              <div>
-                <label className="block font-medium text-slate-300 mb-1">Tên khách hàng</label>
-                <input
-                  type="text"
-                  value={jobCustomerName}
-                  onChange={(e) => setJobCustomerName(e.target.value)}
-                  placeholder="VD: Anh Minh Dĩ An"
-                  className="w-full rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 px-3 py-2"
-                />
-              </div>
-              <div>
-                <label className="block font-medium text-slate-300 mb-1">SĐT khách hàng</label>
-                <input
-                  type="text"
-                  value={jobCustomerPhone}
-                  onChange={(e) => setJobCustomerPhone(e.target.value)}
-                  placeholder="09xx xxx xxx"
-                  className="w-full rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 px-3 py-2 font-mono"
-                />
-              </div>
-              <div>
-                <label className="block font-medium text-slate-300 mb-1">
-                  Thời gian hẹn khách (Chỉnh tay)
-                </label>
-                <input
-                  type="datetime-local"
-                  value={jobScheduledAt}
-                  onChange={(e) => setJobScheduledAt(e.target.value)}
-                  className="w-full rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 px-3 py-2 font-mono"
-                />
-              </div>
-            </div>
-            {jobLocationType === 'onsite' && (
-              <div className="rounded-lg border border-amber-500/35 bg-amber-500/10 px-3 py-2 text-[11px] font-semibold text-amber-300">
-                Khách sửa tận nơi: Hệ thống sẽ tự động lập phiếu vào mục Sửa chữa nhanh (Bấm &quot;Nhận máy về tiệm&quot; trên chat hoặc phiếu để chuyển sang Quy trình sửa chữa)
-              </div>
-            )}
-          </div>
-
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
             <div>
               <label className="block font-medium text-slate-400 mb-1">Công kèo / Thưởng dự kiến (đ)</label>
@@ -1417,62 +1539,21 @@ export const TeamChatView: React.FC<TeamChatViewProps> = ({ onNavigate }) => {
                 )}
                 )
               </label>
-              <input
-                type="number"
-                min={0}
-                step={10000}
-                value={jobManualCommInput}
-                onChange={(e) => setJobManualCommInput(e.target.value)}
-                placeholder="Để trống = lấy mức cố định"
-                className="w-full rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 px-3 py-2 font-mono tabular-nums"
-              />
-            </div>
-          </div>
-
-          <div className="rounded-xl border border-slate-200 dark:border-slate-800 bg-slate-50 dark:bg-[#0e1523] p-3 space-y-2.5">
-            <div className="flex flex-wrap items-center justify-between gap-2">
-              <span className="font-semibold text-sky-400 flex items-center gap-1.5">
-                <MapPin className="h-3.5 w-3.5" />
-                <span>Vị trí khách hàng (Google Maps)</span>
-              </span>
-              {jobCustomerAddress.trim() && (
-                <button
-                  type="button"
-                  onClick={() => {
-                    const generated = sanitizeMapUrl(undefined, jobCustomerAddress);
-                    if (generated) setJobMapUrl(generated);
-                  }}
-                  className="text-[11px] font-semibold text-amber-400 hover:underline"
-                >
-                  Tạo link GG Map từ địa chỉ
-                </button>
+              {canManageCommissions ? (
+                <input
+                  type="number"
+                  min={0}
+                  step={10000}
+                  value={jobManualCommInput}
+                  onChange={(e) => setJobManualCommInput(e.target.value)}
+                  placeholder="Để trống = lấy mức cố định"
+                  className="w-full rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 px-3 py-2 font-mono tabular-nums"
+                />
+              ) : (
+                <p className="rounded-lg border border-slate-300 dark:border-slate-700 px-3 py-2 text-slate-400">
+                  Áp dụng mức hoa hồng cố định
+                </p>
               )}
-            </div>
-            <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
-              <div>
-                <label className="block font-medium text-slate-400 mb-1">
-                  Địa chỉ khách hàng
-                </label>
-                <input
-                  type="text"
-                  value={jobCustomerAddress}
-                  onChange={(e) => setJobCustomerAddress(e.target.value)}
-                  placeholder="VD: 123 Nguyễn An Ninh, Dĩ An, Bình Dương"
-                  className="w-full rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 px-3 py-2"
-                />
-              </div>
-              <div>
-                <label className="block font-medium text-slate-400 mb-1">
-                  Đường link Google Maps (dán link chia sẻ)
-                </label>
-                <input
-                  type="url"
-                  value={jobMapUrl}
-                  onChange={(e) => setJobMapUrl(e.target.value)}
-                  placeholder="https://maps.app.goo.gl/... hoặc link GG Map"
-                  className="w-full rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 px-3 py-2"
-                />
-              </div>
             </div>
           </div>
 

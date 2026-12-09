@@ -3,6 +3,7 @@ import {
   DeliveryStatus,
   PartItem,
   RepairTicket,
+  SalesQuote,
   SalesOrder,
   StoreSettings,
 } from '../types/erp';
@@ -83,6 +84,26 @@ export interface QrInventorySnapshot {
   updatedAt: string;
   store: string;
   hotline: string;
+}
+
+export interface QrSalesQuoteSnapshot {
+  kind: 'quote';
+  code: string;
+  customerName: string;
+  customerPhone: string;
+  items: SalesQuote['items'];
+  subtotal: number;
+  discount: number;
+  taxRatePercent: number;
+  taxAmount: number;
+  total: number;
+  staffName: string;
+  note: string;
+  createdAt: string;
+  validUntil: string;
+  store: string;
+  hotline: string;
+  address: string;
 }
 
 export function ticketToSnapshot(
@@ -337,6 +358,98 @@ export function decodeInventoryQrSnapshot(
     }
   } catch {
     // ignore malformed
+  }
+  return null;
+}
+
+export function buildSalesQuoteQrUrl(
+  quote: SalesQuote,
+  settings: StoreSettings
+): string {
+  const compactPayload = [
+    1,
+    quote.code,
+    quote.customerName,
+    quote.customerPhone,
+    quote.items.map((item) => [item.name, item.skuOrImei, item.qty, item.unitPrice]),
+    quote.subtotal,
+    quote.discount,
+    quote.taxRatePercent,
+    quote.taxAmount,
+    quote.total,
+    quote.staffName,
+    quote.note,
+    quote.createdAt,
+    quote.validUntil,
+    settings.storeName,
+    settings.phone,
+    settings.address,
+  ];
+  const encoded = encodeBase64UrlUtf8(JSON.stringify(compactPayload));
+  const origin =
+    typeof window !== 'undefined' ? window.location.origin : 'https://2kcom.app';
+  return `${origin}/?bao-gia=${encodeURIComponent(quote.code)}&d=${encoded}`;
+}
+
+export function decodeSalesQuoteQrSnapshot(
+  encoded: string | null
+): QrSalesQuoteSnapshot | null {
+  if (!encoded) return null;
+  try {
+    const parsed = JSON.parse(decodeBase64UrlUtf8(encoded)) as unknown;
+    if (
+      !Array.isArray(parsed) ||
+      parsed.length !== 17 ||
+      parsed[0] !== 1 ||
+      typeof parsed[1] !== 'string' ||
+      typeof parsed[2] !== 'string' ||
+      typeof parsed[3] !== 'string' ||
+      !Array.isArray(parsed[4])
+    ) {
+      return null;
+    }
+    const items = parsed[4]
+      .filter(
+        (item): item is [string, string, number, number] =>
+          Array.isArray(item) &&
+          item.length === 4 &&
+          typeof item[0] === 'string' &&
+          typeof item[1] === 'string' &&
+          typeof item[2] === 'number' &&
+          typeof item[3] === 'number'
+      )
+      .map(([name, skuOrImei, qty, unitPrice], index) => ({
+        id: `${index}`,
+        name,
+        skuOrImei,
+        qty,
+        unitPrice,
+      }));
+    if (items.length !== parsed[4].length) return null;
+    const numericValues = parsed.slice(5, 10);
+    if (numericValues.some((value) => typeof value !== 'number')) return null;
+    if (parsed.slice(10).some((value) => typeof value !== 'string')) return null;
+    return {
+      kind: 'quote',
+      code: parsed[1],
+      customerName: parsed[2],
+      customerPhone: parsed[3],
+      items,
+      subtotal: parsed[5],
+      discount: parsed[6],
+      taxRatePercent: parsed[7],
+      taxAmount: parsed[8],
+      total: parsed[9],
+      staffName: parsed[10],
+      note: parsed[11],
+      createdAt: parsed[12],
+      validUntil: parsed[13],
+      store: parsed[14],
+      hotline: parsed[15],
+      address: parsed[16],
+    };
+  } catch {
+    // ignore malformed snapshots
   }
   return null;
 }

@@ -132,15 +132,18 @@ export const VoucherPrintModal: React.FC<VoucherPrintModalProps> = ({
         <div className="voucher-print-area rounded-xl border border-slate-300 bg-white p-6 text-slate-900 shadow-sm text-xs">
           {/* Header */}
           <div className="flex flex-wrap items-start justify-between gap-4 border-b-2 border-slate-900 pb-4">
-            <div className="space-y-1">
-              <div className="text-lg font-extrabold tracking-tight text-slate-900 uppercase">
-                {state.settings.storeName}
-              </div>
-              <div className="text-[11px] text-slate-600">
-                Địa chỉ: {state.settings.address}
-              </div>
-              <div className="text-[11px] text-slate-600">
-                Hotline hỗ trợ: <strong className="font-mono">{state.settings.phone}</strong>
+            <div className="flex items-start gap-2.5">
+              <img src="/icon.svg" alt="Logo 2KCom ERP" className="h-8 w-8 shrink-0" />
+              <div className="space-y-1">
+                <div className="text-lg font-extrabold tracking-tight text-slate-900 uppercase">
+                  {state.settings.storeName}
+                </div>
+                <div className="text-[11px] text-slate-600">
+                  Địa chỉ: {state.settings.address}
+                </div>
+                <div className="text-[11px] text-slate-600">
+                  Hotline hỗ trợ: <strong className="font-mono">{state.settings.phone}</strong>
+                </div>
               </div>
             </div>
 

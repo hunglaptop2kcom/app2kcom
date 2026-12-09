@@ -15,6 +15,7 @@ import {
   RepairPartUsed,
   RepairStep,
   RepairTicket,
+  SalesQuote,
   SalesOrder,
   ServiceJobData,
   StaffMember,
@@ -36,6 +37,10 @@ import {
 } from '../utils/telegramReports';
 import { sanitizeMapUrl } from '../utils/urlSafety';
 import { getDriveAccessToken, uploadNewDriveBackup } from '../utils/googleDrive';
+import {
+  hasAppsScriptDriveConfig,
+  uploadAppsScriptBackup,
+} from '../utils/googleAppsScriptDrive';
 import {
   findEligibleAutoAssignStaff,
   isCompanyLunchBreakActive,
@@ -209,6 +214,7 @@ interface ErpContextValue {
   addCustomer: (customer: Omit<Customer, 'id' | 'createdAt' | 'totalSpent' | 'totalPaid' | 'devicesBought'>) => Customer;
   updateCustomer: (id: string, patch: Partial<Customer>) => void;
   recordCustomerPayment: (id: string, amount: number) => void;
+  createSalesQuote: (quote: Omit<SalesQuote, 'id' | 'code' | 'staffName' | 'createdAt' | 'validUntil'>) => SalesQuote;
 
   // Expenses, Staff, Chat & Jobs, Telegram, Settings, Backup
   addExpense: (expense: Omit<RepairExpense, 'id' | 'createdAt'>) => void;
@@ -231,10 +237,12 @@ interface ErpContextValue {
     rewardAmount: number;
     priority: ServiceJobData['priority'];
     locationType?: JobLocationType;
+    customerId?: string;
     customerName?: string;
     customerPhone?: string;
     customerAddress?: string;
     mapUrl?: string;
+    deviceImages?: string[];
     scheduledAt?: string;
     scheduledGoAt?: string;
     scheduledFinishAt?: string;
@@ -340,6 +348,9 @@ function loadInitialState(storageKey: string): ErpState {
     if (raw) {
       const parsed = JSON.parse(raw) as ErpState;
       if (parsed && Array.isArray(parsed.parts) && Array.isArray(parsed.repairs)) {
+        if (!Array.isArray(parsed.quotes)) {
+          parsed.quotes = [];
+        }
         if (!Array.isArray(parsed.chatMessages)) {
           parsed.chatMessages = createSeedState().chatMessages;
         }
@@ -396,6 +407,8 @@ export const ErpProvider: React.FC<{ children: React.ReactNode }> = ({ children 
   const [toasts, setToasts] = useState<ToastMessage[]>([]);
 
   const lastSyncedJsonRef = useRef<string>('');
+  const seenActivityLogIdsRef = useRef(new Set(state.logs.map((log) => log.id)));
+  const explicitlyReportedLogIdsRef = useRef(new Set<string>());
 
   // Bind activeActor to the logged-in employee account
   useEffect(() => {
@@ -420,12 +433,15 @@ export const ErpProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     if (incoming && Array.isArray(incoming.parts) && Array.isArray(incoming.repairs)) {
       const normalized: ErpState = {
         ...incoming,
+        logs: Array.isArray(incoming.logs) ? incoming.logs : [],
         chatMessages: Array.isArray(incoming.chatMessages) ? incoming.chatMessages : [],
+        quotes: Array.isArray(incoming.quotes) ? incoming.quotes : [],
         telegramReports: Array.isArray(incoming.telegramReports) ? incoming.telegramReports : [],
         attendanceRecords: Array.isArray(incoming.attendanceRecords)
           ? incoming.attendanceRecords
           : [],
       };
+      normalized.logs.forEach((log) => seenActivityLogIdsRef.current.add(log.id));
       lastSyncedJsonRef.current = JSON.stringify(normalized);
       setState(normalized);
     }
@@ -477,6 +493,13 @@ export const ErpProvider: React.FC<{ children: React.ReactNode }> = ({ children 
             if (!Array.isArray(parsed.chatMessages)) {
               parsed.chatMessages = [];
             }
+            if (!Array.isArray(parsed.quotes)) {
+              parsed.quotes = [];
+            }
+            if (!Array.isArray(parsed.logs)) {
+              parsed.logs = [];
+            }
+            parsed.logs?.forEach((log) => seenActivityLogIdsRef.current.add(log.id));
             setState(parsed);
           }
         } catch {
@@ -520,7 +543,7 @@ export const ErpProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     customerId: string | undefined,
     name: string,
     phone: string,
-    extra?: { address?: string; note?: string }
+    extra?: { address?: string; mapUrl?: string; note?: string }
   ): { customers: Customer[]; customer: Customer } => {
     const cleanedName = name.trim();
     const cleanedPhone = phone.trim();
@@ -532,11 +555,13 @@ export const ErpProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     if (existing) {
       if (
         (extra?.address && !existing.address) ||
+        (extra?.mapUrl && !existing.mapUrl) ||
         (extra?.note && !existing.note)
       ) {
         const updated: Customer = {
           ...existing,
           address: existing.address || extra.address?.trim() || '',
+          mapUrl: existing.mapUrl || extra.mapUrl?.trim() || undefined,
           note: existing.note || extra.note?.trim() || '',
         };
         return {
@@ -551,6 +576,7 @@ export const ErpProvider: React.FC<{ children: React.ReactNode }> = ({ children 
       name: cleanedName || 'Khách lẻ',
       phone: cleanedPhone || '0',
       address: extra?.address?.trim() || '',
+      mapUrl: extra?.mapUrl?.trim() || undefined,
       tier: 'new',
       note: extra?.note?.trim() || '',
       totalSpent: 0,
@@ -1180,8 +1206,14 @@ export const ErpProvider: React.FC<{ children: React.ReactNode }> = ({ children 
   const triggerRealtimeTelegramPush = useCallback(
     (nextState: ErpState, headline: string, extraDetailLines?: string[]) => {
       if (nextState.settings.telegramRealtimeEnabled === false) return;
+      for (const log of nextState.logs) {
+        if (!seenActivityLogIdsRef.current.has(log.id)) {
+          explicitlyReportedLogIdsRef.current.add(log.id);
+        }
+      }
       const text = buildRealtimeTelegramReport(nextState, headline, extraDetailLines);
       const targetChatId = (nextState.settings.telegramChatId || '').trim();
+
       void (async () => {
         let delivered = false;
         let errMsg: string | undefined;
@@ -1221,6 +1253,28 @@ export const ErpProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     },
     []
   );
+
+  useEffect(() => {
+    const newLogs = state.logs.filter((log) => !seenActivityLogIdsRef.current.has(log.id));
+    newLogs.forEach((log) => seenActivityLogIdsRef.current.add(log.id));
+
+    for (const log of newLogs) {
+      if (explicitlyReportedLogIdsRef.current.delete(log.id)) continue;
+      if (state.settings.telegramRealtimeEnabled === false) continue;
+      triggerRealtimeTelegramPush(state, `${log.module}: ${log.action}`, [
+        `Thực hiện: ${log.actor}`,
+        log.detail,
+      ]);
+    }
+
+    const currentIds = new Set(state.logs.map((log) => log.id));
+    for (const id of seenActivityLogIdsRef.current) {
+      if (!currentIds.has(id)) seenActivityLogIdsRef.current.delete(id);
+    }
+    for (const id of explicitlyReportedLogIdsRef.current) {
+      if (!currentIds.has(id)) explicitlyReportedLogIdsRef.current.delete(id);
+    }
+  }, [state, triggerRealtimeTelegramPush]);
 
   // --- Repairs ---
   const createRepairTicket = useCallback(
@@ -2103,6 +2157,37 @@ export const ErpProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     [appendLog, notify]
   );
 
+  const createSalesQuote = useCallback(
+    (
+      quote: Omit<SalesQuote, 'id' | 'code' | 'staffName' | 'createdAt' | 'validUntil'>
+    ): SalesQuote => {
+      const createdAt = new Date();
+      const validUntil = new Date(createdAt);
+      validUntil.setDate(validUntil.getDate() + 7);
+      const created: SalesQuote = {
+        ...quote,
+        id: generateId('quote'),
+        code: generateTicketCode('BG'),
+        staffName: activeActor,
+        createdAt: createdAt.toISOString(),
+        validUntil: validUntil.toISOString(),
+      };
+      setState((prev) => ({
+        ...prev,
+        quotes: [created, ...(prev.quotes || [])],
+        logs: appendLog(
+          prev,
+          'Báo giá',
+          'Tạo báo giá',
+          `${created.code}: ${created.customerName} · ${created.total.toLocaleString('vi-VN')}đ`
+        ),
+      }));
+      notify(`Đã tạo báo giá ${created.code}`);
+      return created;
+    },
+    [activeActor, appendLog, notify]
+  );
+
   const recordCustomerPayment = useCallback(
     (id: string, amount: number) => {
       if (amount <= 0) return;
@@ -2559,10 +2644,11 @@ export const ErpProvider: React.FC<{ children: React.ReactNode }> = ({ children 
         return {
           ...prev,
           chatMessages: [...prev.chatMessages, msg],
+          logs: appendLog(prev, 'Kênh Chat', 'Gửi tin nhắn', trimmed),
         };
       });
     },
-    [activeActor]
+    [activeActor, appendLog]
   );
 
   const postServiceJobToChat = useCallback(
@@ -2573,10 +2659,12 @@ export const ErpProvider: React.FC<{ children: React.ReactNode }> = ({ children 
       rewardAmount: number;
       priority: ServiceJobData['priority'];
       locationType?: JobLocationType;
+      customerId?: string;
       customerName?: string;
       customerPhone?: string;
       customerAddress?: string;
       mapUrl?: string;
+      deviceImages?: string[];
       scheduledAt?: string;
       scheduledGoAt?: string;
       scheduledFinishAt?: string;
@@ -2611,9 +2699,11 @@ export const ErpProvider: React.FC<{ children: React.ReactNode }> = ({ children 
         // Always sync customer information to global customers directory
         let syncedCustomer: Customer | undefined;
         const hasCustomerInput = Boolean(
+          payload.customerId ||
           payload.customerName?.trim() ||
             payload.customerPhone?.trim() ||
             payload.customerAddress?.trim() ||
+          payload.mapUrl?.trim() ||
             loc === 'onsite'
         );
         if (hasCustomerInput) {
@@ -2624,10 +2714,10 @@ export const ErpProvider: React.FC<{ children: React.ReactNode }> = ({ children 
           const derivedCustPhone = payload.customerPhone?.trim() || '0';
           const ensured = ensureCustomerInState(
             prev.customers,
-            undefined,
+            payload.customerId,
             derivedCustName,
             derivedCustPhone,
-            { address: payload.customerAddress }
+            { address: payload.customerAddress, mapUrl: safeMapUrl }
           );
           nextCustomers = ensured.customers;
           syncedCustomer = ensured.customer;
@@ -2659,10 +2749,11 @@ export const ErpProvider: React.FC<{ children: React.ReactNode }> = ({ children 
             promisedDate: payload.scheduledAt?.trim() || undefined,
             cskhCalled: false,
             notes: payload.note?.trim() || `Tự động tạo từ kèo tận nơi ${jobCode}`,
+            deviceImages: payload.deviceImages || [],
             serviceType: 'onsite',
             repairMode: 'quick',
-            customerAddress: payload.customerAddress?.trim() || undefined,
-            mapUrl: safeMapUrl,
+            customerAddress: syncedCustomer?.address || payload.customerAddress?.trim() || undefined,
+            mapUrl: syncedCustomer?.mapUrl || safeMapUrl,
             linkedJobId: jobId,
             linkedJobCode: jobCode,
             createdAt: now,
@@ -2683,14 +2774,18 @@ export const ErpProvider: React.FC<{ children: React.ReactNode }> = ({ children 
           customerId: syncedCustomer?.id,
           customerName: syncedCustomer?.name || payload.customerName?.trim() || undefined,
           customerPhone: syncedCustomer?.phone || payload.customerPhone?.trim() || undefined,
-          customerAddress: payload.customerAddress?.trim() || undefined,
-          mapUrl: safeMapUrl,
+          customerAddress: syncedCustomer?.address || payload.customerAddress?.trim() || undefined,
+          mapUrl: syncedCustomer?.mapUrl || safeMapUrl,
+          deviceImages: payload.deviceImages || [],
           scheduledAt: payload.scheduledAt?.trim() || payload.scheduledGoAt?.trim() || undefined,
           scheduledGoAt: payload.scheduledGoAt?.trim() || payload.scheduledAt?.trim() || undefined,
           scheduledFinishAt: payload.scheduledFinishAt?.trim() || undefined,
           fixedCommission: fixedComm,
           manualCommission:
-            payload.manualCommission !== undefined && payload.manualCommission >= 0
+            (currentUser?.isPrimaryAdmin ||
+              currentUser?.permissions?.includes('action:manage_commissions')) &&
+            payload.manualCommission !== undefined &&
+            payload.manualCommission >= 0
               ? payload.manualCommission
               : undefined,
           linkedTicketCode: resolvedLinkedTicketCode,
@@ -2758,7 +2853,7 @@ export const ErpProvider: React.FC<{ children: React.ReactNode }> = ({ children 
         );
       }
     },
-    [activeActor, appendLog, applyAutoAssignPass, notify, triggerRealtimeTelegramPush]
+    [activeActor, appendLog, applyAutoAssignPass, currentUser, notify, triggerRealtimeTelegramPush]
   );
 
   const updateChatJobMeta = useCallback(
@@ -2935,6 +3030,7 @@ export const ErpProvider: React.FC<{ children: React.ReactNode }> = ({ children 
               : existingTicket.notes
               ? `${existingTicket.notes} | ${transferNote}`
               : transferNote,
+            deviceImages: existingTicket.deviceImages || job.deviceImages || [],
             updatedAt: now,
           };
           resultTicket = updated;
@@ -2973,6 +3069,7 @@ export const ErpProvider: React.FC<{ children: React.ReactNode }> = ({ children 
             promisedDate: job.scheduledAt,
             cskhCalled: Boolean(job.calledCustomerAt),
             notes: transferNote,
+            deviceImages: job.deviceImages || [],
             serviceType: 'onsite',
             repairMode: 'workflow',
             transferredToWorkflowAt: now,
@@ -3999,10 +4096,18 @@ export const ErpProvider: React.FC<{ children: React.ReactNode }> = ({ children 
 
   const saveBackupToDrive = useCallback(
     async (label = 'manual', silent = false): Promise<boolean> => {
-      const token = getDriveAccessToken();
-      if (!token) {
+      const appsScriptConfig = {
+        url: state.settings.googleDriveAppsScriptUrl,
+        apiKey: state.settings.googleDriveAppsScriptApiKey,
+      };
+      const useAppsScript = hasAppsScriptDriveConfig(appsScriptConfig);
+      const token = useAppsScript ? null : getDriveAccessToken();
+      if (!useAppsScript && !token) {
         if (!silent) {
-          notify('Vui lòng đăng nhập Google Drive trước khi sao lưu', 'error');
+          notify(
+            'Hãy kết nối Apps Script hoặc đăng nhập Google Drive trước khi sao lưu',
+            'error'
+          );
         }
         return false;
       }
@@ -4017,11 +4122,15 @@ export const ErpProvider: React.FC<{ children: React.ReactNode }> = ({ children 
           ? `2kcom-backup-${stamp}-${cleanLabel}.json`
           : `2kcom-backup-${stamp}.json`;
 
-        const uploaded = await uploadNewDriveBackup(
-          token,
-          filename,
-          JSON.stringify(state, null, 2)
-        );
+        const content = JSON.stringify(state, null, 2);
+        let uploaded: { name: string; modifiedTime: string };
+        if (useAppsScript) {
+          uploaded = await uploadAppsScriptBackup(appsScriptConfig, filename, content);
+        } else if (token) {
+          uploaded = await uploadNewDriveBackup(token, filename, content);
+        } else {
+          throw new Error('Không có quyền kết nối Google Drive.');
+        }
 
         setState((prev) => ({
           ...prev,
@@ -4135,6 +4244,16 @@ export const ErpProvider: React.FC<{ children: React.ReactNode }> = ({ children 
         if (!Array.isArray(parsed.attendanceRecords)) {
           parsed.attendanceRecords = [];
         }
+        if (!Array.isArray(parsed.logs)) {
+          parsed.logs = [];
+        }
+        parsed.logs.forEach((log) => seenActivityLogIdsRef.current.add(log.id));
+        parsed.logs = appendLog(
+          parsed,
+          'Sao lưu hệ thống',
+          'Khôi phục dữ liệu',
+          'Khôi phục trạng thái từ tệp JSON'
+        );
         setState(parsed);
         notify('Đã khôi phục dữ liệu từ bản sao lưu');
         return true;
@@ -4143,14 +4262,21 @@ export const ErpProvider: React.FC<{ children: React.ReactNode }> = ({ children 
         return false;
       }
     },
-    [notify]
+    [appendLog, notify]
   );
 
   const resetDemoData = useCallback(() => {
     const fresh = createSeedState();
+    fresh.logs.forEach((log) => seenActivityLogIdsRef.current.add(log.id));
+    fresh.logs = appendLog(
+      fresh,
+      'Hệ thống',
+      'Đặt lại dữ liệu mẫu',
+      'Khởi tạo lại dữ liệu mẫu mặc định'
+    );
     setState(fresh);
     notify('Đã đặt lại dữ liệu mẫu mặc định', 'info');
-  }, [notify]);
+  }, [appendLog, notify]);
 
   return (
     <ErpContext.Provider
@@ -4190,6 +4316,7 @@ export const ErpProvider: React.FC<{ children: React.ReactNode }> = ({ children 
         addCustomer,
         updateCustomer,
         recordCustomerPayment,
+        createSalesQuote,
         addExpense,
         deleteExpense,
         addStaff,
