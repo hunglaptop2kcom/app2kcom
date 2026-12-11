@@ -116,13 +116,13 @@ export const TopBar: React.FC<TopBarProps> = ({
   };
 
   return (
-    <header className="sticky top-0 z-30 flex items-center justify-between gap-4 border-b border-slate-200 dark:border-slate-800/80 bg-white/95 dark:bg-[#0d1420]/95 px-4 lg:px-6 py-2.5 backdrop-blur-sm no-print">
+    <header className="sticky top-0 z-30 flex items-center justify-between gap-4 border-b border-slate-200 dark:border-cyan-500/20 bg-white/95 dark:bg-[#0a0e17]/90 px-4 lg:px-6 py-2.5 backdrop-blur-xl no-print">
       {/* Zone 1: Menu toggle + breadcrumb */}
       <div className="flex items-center gap-3 min-w-0">
         <button
           type="button"
           onClick={onOpenMobileMenu}
-          className="lg:hidden rounded-lg border border-slate-200 dark:border-slate-800 p-2 text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800"
+          className="lg:hidden rounded-lg border border-slate-200 dark:border-cyan-500/20 p-2 text-slate-600 dark:text-[#8b9dc3] hover:bg-slate-100 dark:hover:bg-[#131a2b]"
           aria-label="Mở menu điều hướng"
         >
           <Menu className="h-4 w-4" />
@@ -131,8 +131,8 @@ export const TopBar: React.FC<TopBarProps> = ({
           <span className="font-semibold text-slate-900 dark:text-white whitespace-nowrap">
             {state.settings.storeName}
           </span>
-          <span className="text-slate-400" aria-hidden="true">/</span>
-          <span className="text-slate-600 dark:text-slate-300 truncate">
+          <span className="text-cyan-400/60" aria-hidden="true">/</span>
+          <span className="text-slate-600 dark:text-[#8b9dc3] truncate">
             {TAB_TITLES[activeTab]}
           </span>
         </div>
@@ -142,9 +142,9 @@ export const TopBar: React.FC<TopBarProps> = ({
       <button
         type="button"
         onClick={onOpenQuickLookup}
-        className="hidden sm:flex items-center gap-2 rounded-lg border border-slate-200 dark:border-slate-800 bg-slate-50 dark:bg-[#131c2b] px-3 py-1.5 text-xs text-slate-500 dark:text-slate-400 hover:border-slate-300 dark:hover:border-slate-700 hover:text-slate-700 dark:hover:text-slate-200 transition-colors whitespace-nowrap shrink-0"
+        className="hidden sm:flex items-center gap-2 rounded-full border border-slate-200 dark:border-cyan-500/25 bg-slate-50 dark:bg-[#0d1321]/90 px-4 py-1.5 text-xs text-slate-500 dark:text-[#8b9dc3] hover:border-cyan-400/50 dark:hover:text-white transition-all whitespace-nowrap shrink-0"
       >
-        <Search className="h-3.5 w-3.5" />
+        <Search className="h-3.5 w-3.5 text-cyan-400" />
         <span>Tra cứu nhanh IMEI / Phiếu sửa / SKU</span>
       </button>
 
@@ -160,14 +160,14 @@ export const TopBar: React.FC<TopBarProps> = ({
               ? `Đang đồng bộ trực tuyến (${onlineDevicesCount} thiết bị online)`
               : 'Đang kết nối lại đồng bộ nhiều thiết bị'
           }
-          className={`hidden md:inline-flex items-center gap-1.5 rounded-lg border px-2.5 py-1.5 text-xs font-medium transition-colors whitespace-nowrap ${
+          className={`hidden md:inline-flex items-center gap-1.5 rounded-full border px-3 py-1.5 text-xs font-mono font-medium transition-colors whitespace-nowrap ${
             wsConnected
-              ? 'border-emerald-500/40 bg-emerald-500/10 text-emerald-400 hover:bg-emerald-500/20'
-              : 'border-amber-500/40 bg-amber-500/10 text-amber-300'
+              ? 'border-emerald-400/35 bg-emerald-500/10 text-[#00ff88] hover:bg-emerald-500/20'
+              : 'border-pink-500/40 bg-pink-500/10 text-pink-300'
           } ${!canOpenSync ? 'cursor-default' : ''}`}
         >
           {wsConnected ? <Wifi className="h-3.5 w-3.5" /> : <WifiOff className="h-3.5 w-3.5" />}
-          <span className="tabular-nums">{onlineDevicesCount || 1} thiết bị</span>
+          <span className="tabular-nums">{onlineDevicesCount || 1} LIVE</span>
         </button>
 
         <div className="hidden lg:block">
@@ -179,39 +179,39 @@ export const TopBar: React.FC<TopBarProps> = ({
           onClick={onToggleTheme}
           title={isDark ? 'Chuyển giao diện sáng' : 'Chuyển giao diện tối'}
           aria-label="Đổi giao diện sáng tối"
-          className="rounded-lg border border-slate-200 dark:border-slate-800 p-2 text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800 transition-colors"
+          className="rounded-lg border border-slate-200 dark:border-cyan-500/20 p-2 text-slate-600 dark:text-[#8b9dc3] hover:bg-slate-100 dark:hover:bg-[#131a2b] transition-colors"
         >
-          {isDark ? <Sun className="h-4 w-4 text-amber-400" /> : <Moon className="h-4 w-4" />}
+          {isDark ? <Sun className="h-4 w-4 text-cyan-400" /> : <Moon className="h-4 w-4" />}
         </button>
 
         <div className="relative">
           <button
             type="button"
             onClick={() => setShowActorMenu((v) => !v)}
-            className="flex items-center gap-2 rounded-lg border border-slate-200 dark:border-slate-800 bg-slate-50 dark:bg-[#131c2b] px-2.5 py-1.5 text-xs hover:border-slate-300 dark:hover:border-slate-700 transition-colors whitespace-nowrap shrink-0"
+            className="flex items-center gap-2 rounded-full border border-slate-200 dark:border-cyan-500/25 bg-slate-50 dark:bg-[#0d1321] px-3 py-1.5 text-xs hover:border-pink-400/50 transition-colors whitespace-nowrap shrink-0"
           >
-            <UserCheck className="h-3.5 w-3.5 text-amber-500 shrink-0" />
+            <UserCheck className="h-3.5 w-3.5 text-cyan-400 shrink-0" />
             <span className="font-medium text-slate-800 dark:text-slate-100 max-w-[130px] truncate">
               {currentUser?.staffName || 'Nhân viên'}
             </span>
             {currentUser?.isDefaultPassword && (
-              <span className="rounded bg-amber-500/20 border border-amber-500/40 px-1.5 py-0.5 text-[10px] font-semibold text-amber-400">
+              <span className="rounded bg-pink-500/20 border border-pink-500/40 px-1.5 py-0.5 text-[10px] font-semibold text-pink-300">
                 Đổi MK
               </span>
             )}
           </button>
 
           {showActorMenu && (
-            <div className="absolute right-0 mt-1.5 w-64 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-[#131c2b] p-2 shadow-xl z-40 space-y-1 text-xs">
-              <div className="px-2.5 py-1.5 rounded-lg bg-slate-50 dark:bg-[#0e1523]">
+            <div className="absolute right-0 mt-1.5 w-64 rounded-xl border border-slate-200 dark:border-cyan-500/25 bg-white dark:bg-[#0d1321] p-2 shadow-2xl z-40 space-y-1 text-xs">
+              <div className="px-2.5 py-1.5 rounded-lg bg-slate-50 dark:bg-[#060911] border dark:border-cyan-500/15">
                 <div className="font-bold text-slate-900 dark:text-white flex items-center gap-1.5">
-                  <ShieldCheck className="h-3.5 w-3.5 text-emerald-400 shrink-0" />
+                  <ShieldCheck className="h-3.5 w-3.5 text-[#00ff88] shrink-0" />
                   <span className="truncate">{currentUser?.staffName}</span>
                 </div>
                 <div className="text-[11px] text-slate-400 mt-0.5 truncate">
-                  @{currentUser?.username} · <span className="text-amber-400">{currentUser?.role}</span>
+                  @{currentUser?.username} · <span className="text-cyan-400">{currentUser?.role}</span>
                 </div>
-                <div className="text-[10px] text-emerald-400 font-mono mt-0.5">
+                <div className="text-[10px] text-[#00ff88] font-mono mt-0.5">
                   {currentUser?.isPrimaryAdmin
                     ? 'Toàn quyền Quản trị viên'
                     : `${currentUser?.permissions.length || 0} quyền được cấp`}

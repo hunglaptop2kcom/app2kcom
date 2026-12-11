@@ -166,15 +166,17 @@ export const LoginGate: React.FC = () => {
 
   if (!storeId) {
     return (
-      <div className="min-h-screen bg-[#0b111b] text-slate-100 flex items-center justify-center p-4 sm:p-6">
+      <div className="min-h-screen bg-[#0a0e17] bg-grid-tech text-[#e8edf5] flex items-center justify-center p-4 sm:p-6">
         <div className="w-full max-w-md space-y-5">
-          <div className="text-center space-y-2">
-            <div className="mx-auto flex h-12 w-12 items-center justify-center rounded-xl bg-emerald-600 text-white font-bold text-lg shadow-lg shadow-emerald-950/50">
-              2K
-            </div>
+          <div className="text-center space-y-3">
+            <img
+              src="/logo-2kcom.png"
+              alt="2KCom Laptop Repair Logo"
+              className="mx-auto h-20 w-20 rounded-2xl object-cover ring-2 ring-cyan-400/50 shadow-[0_0_28px_rgba(0,212,255,0.28)]"
+            />
             <div>
-              <h1 className="text-xl font-bold tracking-tight text-white">2KCom ERP</h1>
-              <p className="text-xs text-slate-400 mt-1">
+              <h1 className="text-2xl font-bold tracking-tight brand-gradient-text">2KCom ERP</h1>
+              <p className="text-xs text-[#8b9dc3] mt-1">
                 Mỗi ID là một cửa hàng riêng, dữ liệu và tài khoản không dùng chung.
               </p>
             </div>
@@ -189,15 +191,15 @@ export const LoginGate: React.FC = () => {
 
           <form
             onSubmit={handleJoinStore}
-            className="rounded-2xl border border-slate-800 bg-[#111927] p-6 space-y-4 shadow-2xl"
+            className="tech-card tech-stripe-top rounded-2xl border border-cyan-500/20 bg-[#0d1321] p-6 space-y-4 shadow-2xl"
           >
-            <div className="flex items-start gap-3 border-b border-slate-800 pb-4">
-              <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-sky-500/15 text-sky-400">
+            <div className="flex items-start gap-3 border-b border-cyan-500/15 pb-4">
+              <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-cyan-500/15 text-cyan-400 ring-1 ring-cyan-400/30">
                 <Store className="h-5 w-5" />
               </div>
               <div>
                 <h2 className="text-sm font-bold text-white">Kết nối cửa hàng</h2>
-                <p className="text-[11px] text-slate-400 mt-0.5">
+                <p className="text-[11px] text-[#8b9dc3] mt-0.5">
                   Nhập ID cửa hàng đã được chia sẻ, hoặc tạo ID mới cho cửa hàng của bạn.
                 </p>
               </div>
@@ -213,13 +215,13 @@ export const LoginGate: React.FC = () => {
                 onChange={(e) => setStoreIdInput(e.target.value)}
                 maxLength={64}
                 placeholder="Ví dụ: store_..."
-                className="w-full rounded-lg border border-slate-700 bg-[#0e1523] px-3.5 py-2.5 text-sm font-mono text-white focus:border-amber-500 focus:outline-none"
+                className="w-full rounded-lg border border-cyan-500/25 bg-[#060911] px-3.5 py-2.5 text-sm font-mono text-white focus:border-cyan-400 focus:outline-none"
               />
             </div>
 
             <button
               type="submit"
-              className="w-full inline-flex items-center justify-center gap-2 rounded-xl bg-amber-500 py-3 text-sm font-bold text-slate-950 hover:bg-amber-400 transition-colors"
+              className="btn-tech-primary w-full inline-flex items-center justify-center gap-2 rounded-xl py-3 text-sm font-bold"
             >
               <ArrowRight className="h-4 w-4" />
               <span>Tiếp tục với ID này</span>
@@ -227,7 +229,7 @@ export const LoginGate: React.FC = () => {
             <button
               type="button"
               onClick={handleCreateStore}
-              className="w-full inline-flex items-center justify-center gap-2 rounded-xl border border-sky-500/40 bg-sky-500/10 py-3 text-sm font-semibold text-sky-300 hover:bg-sky-500/20 transition-colors"
+              className="w-full inline-flex items-center justify-center gap-2 rounded-xl border border-cyan-400/40 bg-cyan-500/10 py-3 text-sm font-semibold text-cyan-300 hover:bg-cyan-500/20 transition-colors"
             >
               <Store className="h-4 w-4" />
               <span>Tạo cửa hàng mới</span>
@@ -244,9 +246,9 @@ export const LoginGate: React.FC = () => {
 
   if (loadingAuth) {
     return (
-      <div className="min-h-screen bg-[#0b111b] text-slate-100 flex items-center justify-center p-6">
-        <div className="flex items-center gap-3 rounded-xl border border-slate-800 bg-[#111927] px-5 py-4 text-sm">
-          <Loader2 className="h-5 w-5 animate-spin text-amber-400" />
+      <div className="min-h-screen bg-[#0a0e17] bg-grid-tech text-[#e8edf5] flex items-center justify-center p-6">
+        <div className="flex items-center gap-3 rounded-xl border border-cyan-500/25 bg-[#0d1321] px-5 py-4 text-sm shadow-2xl">
+          <Loader2 className="h-5 w-5 animate-spin text-cyan-400" />
           <span>Đang kiểm tra trạng thái đăng nhập &amp; đồng bộ thiết bị...</span>
         </div>
       </div>
@@ -254,18 +256,20 @@ export const LoginGate: React.FC = () => {
   }
 
   return (
-    <div className="min-h-screen bg-[#0b111b] text-slate-100 flex items-center justify-center p-4 sm:p-6">
+    <div className="min-h-screen bg-[#0a0e17] bg-grid-tech text-[#e8edf5] flex items-center justify-center p-4 sm:p-6">
       <div className="w-full max-w-md space-y-5">
         {/* Brand Header */}
-        <div className="text-center space-y-2">
-          <div className="mx-auto flex h-12 w-12 items-center justify-center rounded-xl bg-emerald-600 text-white font-bold text-lg shadow-lg shadow-emerald-950/50">
-            2K
-          </div>
+        <div className="text-center space-y-3">
+          <img
+            src="/logo-2kcom.png"
+            alt="2KCom Laptop Repair Logo"
+            className="mx-auto h-20 w-20 rounded-2xl object-cover ring-2 ring-cyan-400/50 shadow-[0_0_28px_rgba(0,212,255,0.28)]"
+          />
           <div>
             <h1 className="text-xl font-bold tracking-tight text-white">
-              2KCom ERP · Hệ thống Quản lý &amp; Kết nối Đa thiết bị
+              <span className="brand-gradient-text">2KCom ERP</span> · Hệ thống Quản lý &amp; Kết nối Đa thiết bị
             </h1>
-            <p className="text-xs text-slate-400 mt-1">
+            <p className="text-xs text-[#8b9dc3] mt-1">
               Đăng nhập bằng tài khoản nhân viên do Quản trị viên cấp · Đồng bộ tức thì mọi nơi
             </p>
           </div>
