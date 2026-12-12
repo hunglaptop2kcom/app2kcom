@@ -493,7 +493,7 @@ const AppShell: React.FC = () => {
   }
 
   return (
-    <div className="min-h-screen flex bg-slate-50 dark:bg-[#0a0e17] dark:bg-grid-tech text-slate-900 dark:text-[#e8edf5]">
+    <div className="min-h-screen flex bg-[#e9eff7] bg-grid-tech dark:bg-[#0a0e17] text-[#162032] dark:text-[#e8edf5]">
       <Sidebar
         activeTab={activeTab}
         onSelectTab={setActiveTab}

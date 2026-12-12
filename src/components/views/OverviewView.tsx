@@ -125,16 +125,34 @@ export const OverviewView: React.FC<OverviewViewProps> = ({
       {/* Header */}
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div>
-          <div className="inline-flex items-center gap-2 rounded-full border border-cyan-500/30 bg-cyan-500/10 px-2.5 py-0.5 text-[10px] font-mono font-semibold uppercase tracking-wider text-cyan-400 mb-1.5">
-            <span className="h-1.5 w-1.5 rounded-full bg-[#00ff88] animate-pulse" />
+          <div className="inline-flex items-center gap-2 rounded-full border border-sky-500/35 dark:border-cyan-500/30 bg-sky-500/12 dark:bg-cyan-500/10 px-3 py-0.5 text-[10px] font-mono font-semibold uppercase tracking-wider text-sky-700 dark:text-cyan-400 mb-1.5">
+            <span className="h-1.5 w-1.5 rounded-full bg-emerald-500 dark:bg-[#00ff88] animate-pulse" />
             <span>2KCOM · SYSTEM OVERVIEW</span>
           </div>
           <h1 className="text-2xl font-bold tracking-tight text-slate-900 dark:text-white">
             Tổng quan vận hành
           </h1>
-          <p className="text-xs text-slate-500 dark:text-[#8b9dc3] mt-0.5">
+          <p className="text-xs text-slate-600 dark:text-[#8b9dc3] mt-0.5">
             Báo cáo tổng thể tình hình kinh doanh, sửa chữa &amp; tồn kho linh kiện theo thời gian thực
           </p>
+        </div>
+        <div className="flex items-center gap-2">
+          <button
+            type="button"
+            onClick={onOpenNewRepair}
+            className="btn-tech-primary inline-flex items-center gap-1.5 rounded-xl px-4 py-2 text-xs font-semibold whitespace-nowrap"
+          >
+            <Plus className="h-3.5 w-3.5" />
+            <span>Nhận máy sửa</span>
+          </button>
+          <button
+            type="button"
+            onClick={onOpenNewPart}
+            className="inline-flex items-center gap-1.5 rounded-xl border border-sky-500/35 dark:border-cyan-500/30 bg-[#f4f7fc] dark:bg-[#0d1321] px-3.5 py-2 text-xs font-semibold text-sky-800 dark:text-cyan-300 hover:border-sky-500/60 dark:hover:border-cyan-400/60 transition-colors whitespace-nowrap"
+          >
+            <PackagePlus className="h-3.5 w-3.5" />
+            <span>Thêm linh kiện</span>
+          </button>
         </div>
       </div>
 
@@ -143,10 +161,10 @@ export const OverviewView: React.FC<OverviewViewProps> = ({
         <button
           type="button"
           onClick={() => onNavigate('laptop-inventory')}
-          className="tech-card tech-stripe-top text-left rounded-xl border border-slate-200 dark:border-cyan-500/20 bg-white dark:bg-[#0d1321] p-4 hover:-translate-y-0.5"
+          className="tech-card tech-stripe-top text-left rounded-xl border border-slate-300/80 dark:border-cyan-500/20 bg-[#f4f7fc] dark:bg-[#0d1321] p-4 hover:-translate-y-0.5"
         >
-          <div className="flex items-center gap-2.5 text-xs text-slate-500 dark:text-[#8b9dc3]">
-            <div className="rounded-lg bg-cyan-500/15 p-2 text-cyan-400 ring-1 ring-cyan-400/25">
+          <div className="flex items-center gap-2.5 text-xs text-slate-600 dark:text-[#8b9dc3]">
+            <div className="rounded-lg bg-sky-500/15 dark:bg-cyan-500/15 p-2 text-sky-600 dark:text-cyan-400 ring-1 ring-sky-500/25 dark:ring-cyan-400/25">
               <Box className="h-4 w-4" />
             </div>
             <span>Tồn kho bán lẻ</span>
@@ -154,7 +172,7 @@ export const OverviewView: React.FC<OverviewViewProps> = ({
           <div className="mt-3 text-2xl font-bold font-mono tabular-nums text-slate-900 dark:text-white">
             {availableDevices.length}
           </div>
-          <div className="mt-1 text-[11px] font-mono text-slate-500 dark:text-[#8b9dc3] tabular-nums">
+          <div className="mt-1 text-[11px] font-mono text-slate-600 dark:text-[#8b9dc3] tabular-nums">
             Giá trị {formatVnd(retailInventoryValue)}
           </div>
         </button>
@@ -162,10 +180,10 @@ export const OverviewView: React.FC<OverviewViewProps> = ({
         <button
           type="button"
           onClick={() => onNavigate('reports')}
-          className="tech-card tech-stripe-top text-left rounded-xl border border-slate-200 dark:border-cyan-500/20 bg-white dark:bg-[#0d1321] p-4 hover:-translate-y-0.5"
+          className="tech-card tech-stripe-top text-left rounded-xl border border-slate-300/80 dark:border-cyan-500/20 bg-[#f4f7fc] dark:bg-[#0d1321] p-4 hover:-translate-y-0.5"
         >
-          <div className="flex items-center gap-2.5 text-xs text-slate-500 dark:text-[#8b9dc3]">
-            <div className="rounded-lg bg-emerald-500/15 p-2 text-[#00ff88] ring-1 ring-emerald-400/25">
+          <div className="flex items-center gap-2.5 text-xs text-slate-600 dark:text-[#8b9dc3]">
+            <div className="rounded-lg bg-emerald-500/15 p-2 text-emerald-700 dark:text-[#00ff88] ring-1 ring-emerald-500/25 dark:ring-emerald-400/25">
               <DollarSign className="h-4 w-4" />
             </div>
             <span>Tổng doanh thu tháng</span>
@@ -173,7 +191,7 @@ export const OverviewView: React.FC<OverviewViewProps> = ({
           <div className="mt-3 text-2xl font-bold font-mono tabular-nums text-slate-900 dark:text-white">
             {formatShortTrieu(totalMonthRevenue)}
           </div>
-          <div className="mt-1 text-[11px] font-mono text-slate-500 dark:text-[#8b9dc3] tabular-nums">
+          <div className="mt-1 text-[11px] font-mono text-slate-600 dark:text-[#8b9dc3] tabular-nums">
             Bán: {formatShortTrieu(retailRevenue)} · Sửa: {formatShortTrieu(repairRevenue)}
           </div>
         </button>
@@ -181,10 +199,10 @@ export const OverviewView: React.FC<OverviewViewProps> = ({
         <button
           type="button"
           onClick={() => onNavigate('reports')}
-          className="tech-card tech-stripe-top text-left rounded-xl border border-slate-200 dark:border-violet-500/25 bg-white dark:bg-[#0d1321] p-4 hover:-translate-y-0.5"
+          className="tech-card tech-stripe-top text-left rounded-xl border border-slate-300/80 dark:border-violet-500/25 bg-[#f4f7fc] dark:bg-[#0d1321] p-4 hover:-translate-y-0.5"
         >
-          <div className="flex items-center gap-2.5 text-xs text-slate-500 dark:text-[#8b9dc3]">
-            <div className="rounded-lg bg-violet-500/15 p-2 text-violet-400 ring-1 ring-violet-400/25">
+          <div className="flex items-center gap-2.5 text-xs text-slate-600 dark:text-[#8b9dc3]">
+            <div className="rounded-lg bg-violet-500/15 p-2 text-violet-700 dark:text-violet-400 ring-1 ring-violet-500/25 dark:ring-violet-400/25">
               <TrendingUp className="h-4 w-4" />
             </div>
             <span>Lợi nhuận sau thuế</span>
@@ -192,7 +210,7 @@ export const OverviewView: React.FC<OverviewViewProps> = ({
           <div className="mt-3 text-2xl font-bold font-mono tabular-nums text-slate-900 dark:text-white">
             {formatShortTrieu(profitAfterTax)}
           </div>
-          <div className="mt-1 text-[11px] font-mono text-slate-500 dark:text-[#8b9dc3] tabular-nums">
+          <div className="mt-1 text-[11px] font-mono text-slate-600 dark:text-[#8b9dc3] tabular-nums">
             Trước thuế: {formatShortTrieu(profitBeforeTax)}
           </div>
         </button>
@@ -200,10 +218,10 @@ export const OverviewView: React.FC<OverviewViewProps> = ({
         <button
           type="button"
           onClick={() => onNavigate('business-model')}
-          className="tech-card tech-stripe-top text-left rounded-xl border border-slate-200 dark:border-pink-500/25 bg-white dark:bg-[#0d1321] p-4 hover:-translate-y-0.5"
+          className="tech-card tech-stripe-top text-left rounded-xl border border-slate-300/80 dark:border-pink-500/25 bg-[#f4f7fc] dark:bg-[#0d1321] p-4 hover:-translate-y-0.5"
         >
-          <div className="flex items-center gap-2.5 text-xs text-slate-500 dark:text-[#8b9dc3]">
-            <div className="rounded-lg bg-pink-500/15 p-2 text-pink-400 ring-1 ring-pink-400/25">
+          <div className="flex items-center gap-2.5 text-xs text-slate-600 dark:text-[#8b9dc3]">
+            <div className="rounded-lg bg-pink-500/15 p-2 text-pink-700 dark:text-pink-400 ring-1 ring-pink-500/25 dark:ring-pink-400/25">
               <Landmark className="h-4 w-4" />
             </div>
             <span>Thuế bán hàng tháng</span>
@@ -211,7 +229,7 @@ export const OverviewView: React.FC<OverviewViewProps> = ({
           <div className="mt-3 text-2xl font-bold font-mono tabular-nums text-slate-900 dark:text-white">
             {formatVnd(retailTax)}
           </div>
-          <div className="mt-1 text-[11px] font-mono text-slate-500 dark:text-[#8b9dc3] tabular-nums">
+          <div className="mt-1 text-[11px] font-mono text-slate-600 dark:text-[#8b9dc3] tabular-nums">
             {soldDevices.length} máy bán · {state.orders.length} đơn POS
           </div>
         </button>
@@ -219,10 +237,10 @@ export const OverviewView: React.FC<OverviewViewProps> = ({
         <button
           type="button"
           onClick={() => onNavigate('repair-workflow')}
-          className="tech-card tech-stripe-top text-left rounded-xl border border-slate-200 dark:border-cyan-500/20 bg-white dark:bg-[#0d1321] p-4 hover:-translate-y-0.5"
+          className="tech-card tech-stripe-top text-left rounded-xl border border-slate-300/80 dark:border-cyan-500/20 bg-[#f4f7fc] dark:bg-[#0d1321] p-4 hover:-translate-y-0.5"
         >
-          <div className="flex items-center gap-2.5 text-xs text-slate-500 dark:text-[#8b9dc3]">
-            <div className="rounded-lg bg-sky-500/15 p-2 text-cyan-400 ring-1 ring-cyan-400/25">
+          <div className="flex items-center gap-2.5 text-xs text-slate-600 dark:text-[#8b9dc3]">
+            <div className="rounded-lg bg-sky-500/15 p-2 text-sky-600 dark:text-cyan-400 ring-1 ring-sky-500/25 dark:ring-cyan-400/25">
               <Wrench className="h-4 w-4" />
             </div>
             <span>Doanh thu sửa chữa</span>
@@ -230,7 +248,7 @@ export const OverviewView: React.FC<OverviewViewProps> = ({
           <div className="mt-3 text-2xl font-bold font-mono tabular-nums text-slate-900 dark:text-white">
             {formatShortTrieu(repairRevenue)}
           </div>
-          <div className="mt-1 text-[11px] font-mono text-slate-500 dark:text-[#8b9dc3] tabular-nums">
+          <div className="mt-1 text-[11px] font-mono text-slate-600 dark:text-[#8b9dc3] tabular-nums">
             {completedRepairs.length} máy giao · Lãi {formatShortTrieu(repairProfit)}
           </div>
         </button>
@@ -238,10 +256,10 @@ export const OverviewView: React.FC<OverviewViewProps> = ({
         <button
           type="button"
           onClick={() => onNavigate('laptop-inventory')}
-          className="tech-card tech-stripe-top text-left rounded-xl border border-slate-200 dark:border-pink-500/25 bg-white dark:bg-[#0d1321] p-4 hover:-translate-y-0.5"
+          className="tech-card tech-stripe-top text-left rounded-xl border border-slate-300/80 dark:border-pink-500/25 bg-[#f4f7fc] dark:bg-[#0d1321] p-4 hover:-translate-y-0.5"
         >
-          <div className="flex items-center gap-2.5 text-xs text-slate-500 dark:text-[#8b9dc3]">
-            <div className="rounded-lg bg-pink-500/15 p-2 text-pink-400 ring-1 ring-pink-400/25">
+          <div className="flex items-center gap-2.5 text-xs text-slate-600 dark:text-[#8b9dc3]">
+            <div className="rounded-lg bg-pink-500/15 p-2 text-pink-700 dark:text-pink-400 ring-1 ring-pink-500/25 dark:ring-pink-400/25">
               <Bookmark className="h-4 w-4" />
             </div>
             <span>Đang giữ / cọc</span>
@@ -249,21 +267,21 @@ export const OverviewView: React.FC<OverviewViewProps> = ({
           <div className="mt-3 text-2xl font-bold font-mono tabular-nums text-slate-900 dark:text-white">
             {reservedDevices.length}
           </div>
-          <div className="mt-1 text-[11px] font-mono text-slate-500 dark:text-[#8b9dc3] tabular-nums">
+          <div className="mt-1 text-[11px] font-mono text-slate-600 dark:text-[#8b9dc3] tabular-nums">
             Tổng {state.devices.filter((d) => d.status !== 'sold').length} máy tại kho
           </div>
         </button>
       </div>
 
       {/* Live Service Jobs & Attendance Status */}
-      <section className="tech-card rounded-xl border border-slate-200 dark:border-cyan-500/20 bg-white dark:bg-[#0d1321] p-5 space-y-4">
+      <section className="tech-card rounded-xl border border-slate-300/80 dark:border-cyan-500/20 bg-[#f4f7fc] dark:bg-[#0d1321] p-5 space-y-4">
         <div className="flex flex-wrap items-center justify-between gap-3">
           <div>
             <h2 className="text-sm font-semibold text-slate-900 dark:text-white flex items-center gap-2">
-              <Zap className="h-4 w-4 text-cyan-400" />
+              <Zap className="h-4 w-4 text-sky-600 dark:text-cyan-400" />
               <span>Trạng thái Kèo Dịch Vụ &amp; Nhân sự trực ca</span>
             </h2>
-            <p className="text-xs text-slate-500 dark:text-slate-400 mt-0.5">
+            <p className="text-xs text-slate-600 dark:text-[#8b9dc3] mt-0.5">
               Theo dõi kèo chờ nhận, kèo 1 tiếng đang xử lý, kèo ngoài tận nơi và nhân sự đã chấm công hôm nay
             </p>
           </div>
@@ -271,15 +289,15 @@ export const OverviewView: React.FC<OverviewViewProps> = ({
             <button
               type="button"
               onClick={() => onNavigate('staff')}
-              className="inline-flex items-center gap-1.5 rounded-lg border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800/70 px-3 py-2 text-xs font-medium text-slate-700 dark:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-800 whitespace-nowrap"
+              className="inline-flex items-center gap-1.5 rounded-lg border border-slate-300 dark:border-cyan-500/25 bg-[#e8eef7] dark:bg-[#131a2b] px-3 py-2 text-xs font-medium text-slate-700 dark:text-slate-200 hover:border-sky-500/45 whitespace-nowrap"
             >
-              <UserCheck className="h-3.5 w-3.5 text-emerald-400" />
+              <UserCheck className="h-3.5 w-3.5 text-emerald-600 dark:text-[#00ff88]" />
               <span>Chấm công ({workingStaffToday.length} đang làm)</span>
             </button>
             <button
               type="button"
               onClick={() => onNavigate('team-chat')}
-              className="inline-flex items-center gap-1.5 rounded-lg bg-amber-500 px-3.5 py-2 text-xs font-semibold text-slate-950 hover:bg-amber-400 whitespace-nowrap"
+              className="btn-tech-primary inline-flex items-center gap-1.5 rounded-lg px-3.5 py-2 text-xs font-semibold whitespace-nowrap"
             >
               <MessageSquare className="h-3.5 w-3.5" />
               <span>Mở Kênh Chat &amp; Kèo</span>
@@ -391,14 +409,14 @@ export const OverviewView: React.FC<OverviewViewProps> = ({
       </section>
 
       {/* Repair Status & Devices at Shop */}
-      <section className="rounded-xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-[#111927] p-5 space-y-4">
+      <section className="tech-card rounded-xl border border-slate-300/80 dark:border-cyan-500/20 bg-[#f4f7fc] dark:bg-[#0d1321] p-5 space-y-4">
         <div className="flex flex-wrap items-center justify-between gap-3">
           <div>
             <h2 className="text-sm font-semibold text-slate-900 dark:text-white flex items-center gap-2">
-              <Wrench className="h-4 w-4 text-slate-400" />
+              <Wrench className="h-4 w-4 text-sky-600 dark:text-cyan-400" />
               <span>Trạng thái Sửa chữa &amp; Máy khách gửi ({totalActiveAtShop} máy tại quán)</span>
             </h2>
-            <p className="text-xs text-slate-500 dark:text-slate-400 mt-0.5">
+            <p className="text-xs text-slate-600 dark:text-[#8b9dc3] mt-0.5">
               Theo dõi toàn bộ hàng chờ kỹ thuật · Bấm vào từng mục để mở danh sách chi tiết
             </p>
           </div>
@@ -406,14 +424,14 @@ export const OverviewView: React.FC<OverviewViewProps> = ({
             <button
               type="button"
               onClick={() => onNavigate('repair-storage')}
-              className="rounded-lg border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800/70 px-3 py-2 text-xs font-medium text-slate-700 dark:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-800 transition-colors whitespace-nowrap"
+              className="rounded-lg border border-slate-300 dark:border-cyan-500/25 bg-[#e8eef7] dark:bg-[#131a2b] px-3 py-2 text-xs font-medium text-slate-700 dark:text-slate-200 hover:border-sky-500/45 transition-colors whitespace-nowrap"
             >
               Mở kho máy sửa
             </button>
             <button
               type="button"
               onClick={onOpenNewRepair}
-              className="inline-flex items-center gap-1.5 rounded-lg bg-amber-500 px-3.5 py-2 text-xs font-semibold text-slate-950 hover:bg-amber-400 transition-colors whitespace-nowrap"
+              className="btn-tech-primary inline-flex items-center gap-1.5 rounded-lg px-3.5 py-2 text-xs font-semibold whitespace-nowrap"
             >
               <Plus className="h-3.5 w-3.5" />
               <span>Nhận máy mới</span>

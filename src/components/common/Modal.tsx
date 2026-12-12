@@ -48,13 +48,13 @@ export const Modal: React.FC<ModalProps> = ({
       <div
         role="dialog"
         aria-modal="true"
-        className={`tech-card tech-stripe-top w-full ${WIDTH_CLASS[maxWidth]} max-h-[90vh] flex flex-col rounded-2xl border border-slate-200 dark:border-cyan-500/25 bg-white dark:bg-[#0d1321] text-slate-900 dark:text-[#e8edf5] shadow-2xl`}
+        className={`tech-card tech-stripe-top w-full ${WIDTH_CLASS[maxWidth]} max-h-[90vh] flex flex-col rounded-2xl border border-slate-300/80 dark:border-cyan-500/25 bg-[#f4f7fc] dark:bg-[#0d1321] text-slate-900 dark:text-[#e8edf5] shadow-2xl`}
       >
-        <div className="flex items-start justify-between gap-4 border-b border-slate-200 dark:border-cyan-500/15 px-5 py-4">
+        <div className="flex items-start justify-between gap-4 border-b border-slate-300/70 dark:border-cyan-500/15 px-5 py-4">
           <div className="min-w-0">
             <h3 className="text-base font-semibold tracking-tight truncate">{title}</h3>
             {subtitle && (
-              <p className="mt-0.5 text-xs text-slate-500 dark:text-[#8b9dc3]">{subtitle}</p>
+              <p className="mt-0.5 text-xs text-slate-600 dark:text-[#8b9dc3]">{subtitle}</p>
             )}
           </div>
           <button
